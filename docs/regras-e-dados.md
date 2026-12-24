@@ -112,6 +112,19 @@ Resposta:
 
 Veja "Data e hora ao ligar", no `INTENT.md`.
 
+## Backup local
+
+Entra na fase 3. Protege o que ainda não chegou ao servidor quando falta internet e o TV Box estraga.
+
+- É uma aplicação simples, em outra máquina da rede interna, nunca no TV Box. O terminal precisa alcançá-la sem internet.
+- Só guarda e devolve dados: registros, alunos, turmas e cardápios. Não tem tela nem regra de negócio.
+- Recebe os mesmos registros que vão para o servidor. Na comparação do mesmo aluno, data, refeição e tipo, fica o de maior `registrado_em`. Nada mais antigo substitui o mais novo.
+- O terminal com banco novo ou vazio busca nele os dados e os registros que faltam, também comparando antes de gravar.
+- O servidor na VPS continua sendo a fonte oficial. O backup nunca altera o servidor.
+- Se o backup estiver fora do ar, o terminal funciona normalmente. O aluno nunca espera por ele.
+- Guarda dado de menor de idade: exige token e segue as regras de dados pessoais do `CLAUDE.md`.
+- A comparação depende da hora certa no terminal. Veja "Data e hora ao ligar", no `INTENT.md`.
+
 ## Execução do terminal
 
 - Sem Docker. A aplicação roda direto no Armbian, num ambiente virtual do Python, com o `waitress` servindo o Flask.

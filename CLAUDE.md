@@ -1,9 +1,10 @@
 # Refeitório Estudantil: IFSertãoPB, Campus Sousa
 
-Sistema que registra quem almoça nos dois refeitórios do campus, Sede e São Gonçalo, a 17 km um do outro. São duas aplicações:
+Sistema que registra quem almoça nos dois refeitórios do campus, Sede e São Gonçalo, a 17 km um do outro. São duas aplicações principais e um serviço de apoio:
 
 - **`servidor/`**: Django + PostgreSQL, em contêiner numa VPS. Área administrativa, API de sincronização e relatórios.
 - **`terminal/`**: Flask + SQLite, direto no Armbian do TV Box, sem Docker, um por refeitório. Só a tela do aluno, em modo quiosque.
+- **`backup/`** (fase 3, ainda não existe): serviço simples em outra máquina da rede interna. Só guarda e devolve os dados do terminal.
 
 Leia antes de codar:
 
@@ -125,4 +126,12 @@ Subir o terminal, dentro de `terminal/`, só em `http://127.0.0.1:8000` (confira
 
 `TERMINAL_BANCO` e `TERMINAL_PORTA` vêm do ambiente; o arquivo `.env` não é lido sozinho.
 
-Ainda faltam, nos specs da fase 0: subir o servidor e gerar dados fictícios.
+Gerar dados fictícios, dentro de `servidor/`, só no desenvolvimento (`DEPURAR=1`) e com o banco no ar; rodar de novo só cria o que falta:
+
+```bash
+export DEPURAR=1 BANCO_SENHA=teste
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py gerar_dados_ficticios
+```
+
+Ainda falta, nos specs da fase 0: subir o servidor.

@@ -1,7 +1,7 @@
 # 011: lista e correção de alunos
 
 - **Fase:** 1
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 010
 - **Pode ser paralelo com:** 012
 

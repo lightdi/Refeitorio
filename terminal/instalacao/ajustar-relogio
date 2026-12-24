@@ -45,8 +45,10 @@ esac
 [ "${hora%:*}" -le 23 ] && [ "${hora#*:}" -le 59 ] || recusar
 
 # O terminal não consegue encerrar um processo do root: o limite fica aqui.
+# No pior caso são 5,5 s para desligar, 10 s de recusas, 5,5 s da última
+# tentativa e 5,5 s para religar: menos que os 30 s que o terminal espera.
 mudar() {
-    /usr/bin/timeout -k 1 5 /usr/bin/timedatectl --no-ask-password "$@"
+    /usr/bin/timeout -k 0.5 5 /usr/bin/timedatectl --no-ask-password "$@"
 }
 
 religar() {
@@ -63,5 +65,29 @@ religar() {
 trap religar EXIT
 trap 'exit 1' HUP INT TERM
 
-mudar set-ntp false || exit 1
-mudar set-time "$data $hora:00" || exit 1
+# Centésimos de segundo desde que o aparelho ligou: não mudam com o ajuste.
+ler_cronometro() {
+    read -r ligado_ha _ < /proc/uptime
+    echo "${ligado_ha%.*}${ligado_ha#*.}"
+}
+
+# Até o systemd 255, o ajuste é recusado enquanto a hora automática está parando.
+ajustar() {
+    limite=$(($(ler_cronometro) + 1000))
+    while :; do
+        mudar set-time "$data $hora:00"
+        codigo=$?
+        case $codigo in
+            # Certo, ou preso até o limite de tempo: repetir não ajuda.
+            0 | 124 | 137) return "$codigo" ;;
+        esac
+        sleep 0.5
+        [ "$(ler_cronometro)" -lt "$limite" ] || return "$codigo"
+    done
+}
+
+# Há aparelho sem esse serviço: quem decide o resultado é o ajuste.
+mudar set-ntp false ||
+    echo "Aviso: a hora automática não foi desligada." >&2
+ajustar
+exit

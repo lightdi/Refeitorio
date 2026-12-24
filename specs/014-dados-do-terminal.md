@@ -15,8 +15,11 @@ O SQLite do terminal guarda cursos, turmas, alunos, cardápios e registros, e um
   - `curso(id, nome)`, `turma(id, curso_id, nome, ordem)`, `aluno(matricula, nome, turma_id)`, com matrícula em texto;
   - `cardapio(data, refeicao, foto, itens)`, um por data e refeição, com os itens em ordem;
   - `registro(id, matricula, turma_id, data, refeicao, tipo, vai_comer, registrado_em, enviado)`: `id` é UUID, `registrado_em` tem fuso e aluno + data + refeição + tipo é único.
+- `cardapio.itens` é uma lista de textos em JSON. `cardapio.foto` é só o nome do arquivo, ou nulo.
 - `registro` não tem chave estrangeira para aluno nem turma: a sincronização troca essas tabelas, e o registro não pode se perder com elas.
 - `refeitorio_terminal.ficticios.gerar(caminho, hoje)` e o comando `python -m refeitorio_terminal.ficticios`: as mesmas 17 turmas e 595 alunos do spec 003, com matrícula `FICT`, e o cardápio do almoço da semana de `hoje`, de segunda a sexta, como no protótipo.
+- `gerar` prepara o banco antes, então funciona numa instalação nova. A foto de cada dia é o nome da imagem do protótipo (`segunda.jpg` a `sexta.jpg`); o arquivo entra no spec 016. Cardápio de outra semana fica.
+- Gerar de novo não muda o `id` de curso nem de turma, porque os registros apontam para eles.
 - O comando recusa, sem gravar nada, um banco que tenha aluno com matrícula sem `FICT`. Rodar de novo não duplica e não apaga registro.
 
 ## Critérios de aceite

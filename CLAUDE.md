@@ -126,6 +126,12 @@ Subir o terminal, dentro de `terminal/`, só em `http://127.0.0.1:8000` (confira
 
 `TERMINAL_BANCO` e `TERMINAL_PORTA` vêm do ambiente; o arquivo `.env` não é lido sozinho.
 
+Encher o banco do terminal com dados fictícios, dentro de `terminal/`, só para desenvolvimento (nunca no TV Box em uso); recusa banco com aluno real:
+
+```bash
+.venv/bin/python -m refeitorio_terminal.ficticios
+```
+
 Gerar dados fictícios, dentro de `servidor/`, só no desenvolvimento (`DEPURAR=1`) e com o banco no ar; rodar de novo só cria o que falta:
 
 ```bash

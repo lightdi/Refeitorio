@@ -865,3 +865,41 @@ def test_contrato_rotas_que_gravam_recusam_o_que_um_formulario_envia(
 
     assert ler_registros(caminho) == []
     assert ler_json(cliente.get("/api/escolha")) == {"turma_id": 2}
+
+
+# --- Detalhes fechados pela sessão principal -----------------------------
+
+
+def test_contrato_desfazer_de_novo_continua_pendente_no_mesmo_registro(
+    caminho, cliente
+):
+    assert postar(cliente, ALMEIDA).status_code == 200
+    assert postar(cliente, ALMEIDA, False).status_code == 200
+    primeiro = ler_um_registro(caminho)
+
+    resposta = postar(cliente, ALMEIDA, False)
+
+    assert ler_json(resposta) == {"matricula": ALMEIDA, "registrado": False}
+    assert ler_um_registro(caminho) == primeiro
+
+
+def test_contrato_cursos_por_id_e_turmas_por_ordem(vazio, ligar):
+    inserir(vazio, "curso", id=2, nome="Curso A")
+    inserir(vazio, "curso", id=1, nome="Curso B")
+    inserir(vazio, "turma", id=1, curso_id=1, nome="1º ano", ordem=2)
+    inserir(vazio, "turma", id=2, curso_id=1, nome="2º ano", ordem=1)
+    inserir(vazio, "turma", id=3, curso_id=2, nome="1º ano", ordem=1)
+    cliente = ligar(vazio).test_client()
+
+    cursos = ler_json(cliente.get("/api/turmas"))
+
+    assert [(c["id"], [t["id"] for t in c["turmas"]]) for c in cursos] == [
+        (1, [2, 1]), (2, [3])
+    ]
+    assert ler_json(cliente.get("/api/escolha")) == {"turma_id": 2}
+
+
+def test_contrato_guardar_a_escolha_devolve_a_turma(cliente):
+    resposta = cliente.put("/api/escolha", json={"turma_id": 2})
+
+    assert ler_json(resposta) == {"turma_id": 2}

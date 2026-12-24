@@ -1,11 +1,18 @@
 from django import forms
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.forms import UsernameField
 from django.contrib.auth.password_validation import (
     password_validators_help_text_html,
     validate_password,
 )
 from django.core.exceptions import ValidationError
+
+from contas.perfis import ALUNOS, CARDAPIO
+
+O_QUE_PODE_FAZER = {
+    CARDAPIO: "Cardápio, fotos e totais dos relatórios",
+    ALUNOS: "Turmas, importação e todos os relatórios",
+}
 
 
 def _campo_de_senha(rotulo, autocomplete, **opcoes):
@@ -82,3 +89,39 @@ class TrocarSenhaForm(forms.Form):
         self.user.set_password(self.cleaned_data["senha_nova"])
         self.user.deve_trocar_senha = False
         self.user.save(update_fields=["password", "deve_trocar_senha"])
+
+
+def _caixa(rotulo):
+    return forms.BooleanField(
+        label=rotulo,
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+
+
+class EditarUsuarioForm(forms.Form):
+    nome = forms.CharField(
+        label="Nome",
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "form-control", "autocomplete": "off"}),
+    )
+    # Pode vir vazio: quem decide se falta perfil é o serviço.
+    perfis = forms.MultipleChoiceField(
+        label="Perfis",
+        required=False,
+        choices=list(O_QUE_PODE_FAZER.items()),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "form-check-input"}),
+    )
+    superusuario = _caixa("Superusuário")
+    ativo = _caixa("Ativo")
+
+
+class NovoUsuarioForm(EditarUsuarioForm):
+    ativo = None
+    login = UsernameField(
+        label="Login",
+        max_length=150,
+        validators=[get_user_model().username_validator],
+        help_text="Letras, números e os sinais @ . + - _. Não muda depois de criado.",
+        widget=forms.TextInput(attrs={"class": "form-control", "autocomplete": "off"}),
+    )

@@ -1,12 +1,22 @@
 from django.contrib import messages
-from django.contrib.auth import logout
+from django.contrib.auth import get_user_model, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, PasswordChangeView
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from contas.forms import EntrarForm, TrocarSenhaForm
+from contas import services
+from contas.excecoes import RegraDeUsuario
+from contas.forms import (
+    O_QUE_PODE_FAZER,
+    EditarUsuarioForm,
+    EntrarForm,
+    NovoUsuarioForm,
+    TrocarSenhaForm,
+)
+from contas.perfis import exige_perfil
 
 
 class EntrarView(LoginView):
@@ -45,3 +55,86 @@ def sair(request):
 @login_required
 def painel(request):
     return render(request, "contas/painel.html")
+
+
+@exige_perfil()
+def usuarios(request):
+    pessoas = get_user_model().objects.order_by("first_name", "username")
+    linhas = []
+    for pessoa in pessoas.prefetch_related("groups"):
+        perfis = sorted(grupo.name for grupo in pessoa.groups.all())
+        pode = [O_QUE_PODE_FAZER[p] for p in perfis if p in O_QUE_PODE_FAZER]
+        linhas.append({"pessoa": pessoa, "perfis": perfis, "pode": pode})
+    return render(request, "contas/usuarios.html", {"linhas": linhas})
+
+
+@exige_perfil()
+@never_cache
+def novo_usuario(request):
+    form = NovoUsuarioForm(request.POST if request.method == "POST" else None)
+    if form.is_valid():
+        try:
+            usuario, senha = services.criar_usuario(**form.cleaned_data)
+        except RegraDeUsuario as erro:
+            form.add_error(None, str(erro))
+        else:
+            return _mostrar_senha(request, usuario, senha, "Usuário criado")
+    return _formulario_de_usuario(request, form)
+
+
+@exige_perfil()
+def editar_usuario(request, pk):
+    usuario = get_object_or_404(get_user_model(), pk=pk)
+    if request.method != "POST":
+        return _formulario_de_usuario(request, _form_preenchido(usuario), usuario)
+    form = EditarUsuarioForm(request.POST)
+    if form.is_valid():
+        try:
+            services.alterar_usuario(usuario, autor=request.user, **form.cleaned_data)
+        except RegraDeUsuario as erro:
+            form.add_error(None, str(erro))
+        else:
+            messages.success(request, "Usuário alterado.")
+            return redirect("usuarios")
+    return _formulario_de_usuario(request, form, usuario)
+
+
+@exige_perfil()
+@require_POST
+@never_cache
+def redefinir_senha(request, pk):
+    usuario = get_object_or_404(get_user_model(), pk=pk)
+    try:
+        senha = services.redefinir_senha(usuario, autor=request.user)
+    except RegraDeUsuario as erro:
+        return _formulario_de_usuario(
+            request, _form_preenchido(usuario), usuario, erro_da_senha=str(erro)
+        )
+    return _mostrar_senha(request, usuario, senha, "Senha redefinida")
+
+
+def _form_preenchido(usuario):
+    return EditarUsuarioForm(
+        initial={
+            "nome": usuario.first_name,
+            "perfis": list(usuario.groups.values_list("name", flat=True)),
+            "superusuario": usuario.is_superuser,
+            "ativo": usuario.is_active,
+        }
+    )
+
+
+def _formulario_de_usuario(request, form, usuario=None, erro_da_senha=None):
+    """`usuario` é quem está sendo editado; sem ele, a tela é a de criar."""
+    contexto = {
+        "form": form,
+        "usuario": usuario,
+        "erro_da_senha": erro_da_senha,
+    }
+    return render(request, "contas/usuario.html", contexto)
+
+
+def _mostrar_senha(request, usuario, senha, titulo):
+    """Só nesta resposta: uma mensagem do Django ou um redirecionamento a guardaria."""
+    contexto = {"usuario": usuario, "senha": senha, "titulo": titulo}
+    return render(request, "contas/senha_provisoria.html", contexto)

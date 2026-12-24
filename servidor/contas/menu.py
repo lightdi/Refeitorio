@@ -14,6 +14,7 @@ class ItemDoMenu(NamedTuple):
 
 MENU = [
     ItemDoMenu("Painel", "/", None),
+    ItemDoMenu("Usuários", "/usuarios/", ()),
 ]
 
 

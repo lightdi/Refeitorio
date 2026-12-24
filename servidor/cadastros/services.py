@@ -1,7 +1,8 @@
 import unicodedata
 
 from django.db import IntegrityError, OperationalError, transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, Prefetch, Q, Value
+from django.db.models.functions import Lower
 from psycopg.errors import DeadlockDetected, UniqueViolation
 
 from cadastros.excecoes import RegraDeCadastro
@@ -253,7 +254,10 @@ def incluir_aluno(*, matricula, nome, turma):
     except IntegrityError as erro:
         # Quem decide é o banco, como em `_gravar`.
         if isinstance(erro.__cause__, UniqueViolation):
-            existente = Aluno.objects.get(matricula__iexact=aluno.matricula)
+            # A mesma regra da restrição: `iexact` usa maiúsculas e pode não achar.
+            existente = Aluno.objects.alias(minuscula=Lower("matricula")).get(
+                minuscula=Lower(Value(aluno.matricula))
+            )
             raise MatriculaRepetida(existente) from erro
         raise
     return aluno

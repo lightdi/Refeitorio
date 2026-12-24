@@ -124,3 +124,11 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 4. Quem vê os relatórios? Suposição atual: os dois perfis veem os totais, e só o perfil Alunos e o superusuário veem dados por aluno.
 5. Qual VPS e qual endereço serão usados?
 6. Por quanto tempo guardar os registros individuais? Vale consultar o encarregado de dados do instituto.
+7. **Fase 2.** Qual é o modelo do TV Box, a memória e a versão do Armbian? Suposição atual: Python 3.11 ou mais novo.
+8. **Fase 1.** Na virada do ano, quase toda turma vai passar de 30% de inativos, e o alerta perde o valor. Sugestão: importar do último ano para o primeiro, ou criar um modo próprio.
+9. **Fase 1.** A planilha pode trazer a matrícula como número, já sem os zeros à esquerda. Alguma matrícula do campus começa com zero?
+10. **Fase 2.** O botão "Não" faz sentido na fila, onde só está quem vai comer? Sugestão: deixar só "Almoçar" e uma opção de desfazer.
+11. **Fase 2.** Nome completo e matrícula de menores ficam visíveis a quem passar pela fila. Sugestão: mostrar só o final da matrícula.
+12. **Fase 2.** Ajustar a data para o futuro, por engano, trava o terminal: a data certa passa a ser anterior ao último registro. Falta um limite máximo.
+13. **Fase 3.** Com a data muito errada, o HTTPS falha e o terminal não consegue acertar a hora pelo servidor. Sugestão: usar NTP antes. A rede do campus libera a porta UDP 123?
+14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?

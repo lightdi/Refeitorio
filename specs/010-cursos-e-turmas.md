@@ -1,7 +1,7 @@
 # 010: refeitórios, cursos e turmas
 
 - **Fase:** 1
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 008
 - **Pode ser paralelo com:** 012
 
@@ -15,6 +15,7 @@ O perfil Alunos cadastra cursos e turmas, e o superusuário também cadastra ref
 - `/refeitorios/`: só o superusuário.
 - `cadastros.services`: `limpar_nome(texto)` tira espaços das pontas e junta os repetidos no meio; `salvar_refeitorio`, `salvar_curso` e `salvar_turma` criam ou alteram. Erro de regra: `cadastros.excecoes.RegraDeCadastro`, com mensagem para a tela.
 - Nome vazio, ou repetido depois da limpeza e sem diferenciar maiúsculas, é recusado com mensagem clara, sem erro 500.
+- Se duas pessoas trocam nomes entre si ao mesmo tempo (A vira B e B vira A), o PostgreSQL detecta o impasse e derruba uma das gravações. Ela é recusada com a mesma mensagem de nome repetido, sem erro 500.
 - Nada é apagado, só inativado. Turma com aluno ativo não pode ser inativada, nem curso com turma ativa: a mensagem diz quantos restam.
 - Inativo some das listas de escolha das outras telas e continua nesta, marcado.
 - Endereços: `/cursos/`, `/cursos/novo/`, `/cursos/<id>/`, `/turmas/nova/` (aceita `?curso=<id>`), `/turmas/<id>/`, `/refeitorios/`, `/refeitorios/novo/` e `/refeitorios/<id>/`. Id inexistente dá 404.

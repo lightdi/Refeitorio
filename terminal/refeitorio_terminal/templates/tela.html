@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refeitório Estudantil</title>
+<link rel="icon" href="{{ url_for('static', filename='logo.jpg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='tela.css') }}">
+<script src="{{ url_for('static', filename='tela.js') }}" defer></script>
+</head>
+<body>
+
+<header class="topo">
+  <img class="logo" src="{{ url_for('static', filename='logo.jpg') }}" alt="Instituto Federal">
+  <div class="topo-nome">
+    <h1>Refeitório Estudantil</h1>
+    <div class="campus">IFSertãoPB, Campus Sousa</div>
+  </div>
+  <div class="hoje" id="hoje"></div>
+</header>
+
+<div class="escolhas">
+  <div class="escolha escolha-curso">
+    <button type="button" class="seletor" id="abrir-curso" aria-expanded="false">
+      <span class="rotulo">Curso</span><span class="valor" id="curso"></span>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"></path></svg>
+    </button>
+    <div class="painel" id="painel-curso" hidden></div>
+  </div>
+  <div class="escolha escolha-turma">
+    <button type="button" class="seletor" id="abrir-turma" aria-expanded="false">
+      <span class="rotulo">Turma</span><span class="valor" id="turma"></span>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"></path></svg>
+    </button>
+    <div class="painel duas-colunas" id="painel-turma" hidden></div>
+  </div>
+</div>
+
+<main>
+  <div class="area-lista">
+    <div class="lista" id="lista"></div>
+    <p class="recado" id="recado" role="status">Carregando…</p>
+  </div>
+
+  <div class="rolagem">
+    <button type="button" class="passo" id="subir" aria-label="Subir a lista"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16l8-8 8 8"></path></svg></button>
+    <div class="trilho" id="trilho" aria-hidden="true"><div class="marcador" id="marcador"></div></div>
+    <button type="button" class="passo" id="descer" aria-label="Descer a lista"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8l8 8 8-8"></path></svg></button>
+  </div>
+
+  <aside class="cardapio">
+    <div class="cardapio-topo">
+      <div class="cardapio-titulo">Cardápio do almoço</div>
+      <h2 id="dia"></h2>
+    </div>
+    <img class="foto" id="foto" alt="" hidden>
+    <ul class="pratos" id="pratos"></ul>
+    <p class="sem-cardapio" id="sem-cardapio" hidden></p>
+    <div class="ressalva" id="ressalva" hidden>Sujeito a alterações, caso falte algum produto.</div>
+  </aside>
+</main>
+
+<div class="camada" id="confirmacao" role="dialog" aria-modal="true" aria-labelledby="nome-escolhido" hidden>
+  <div class="caixa">
+    <h2 id="nome-escolhido"></h2>
+    <div class="matricula" id="matricula-escolhida"></div>
+    <p class="pergunta" id="pergunta"></p>
+    <p class="erro" id="erro" role="alert" hidden></p>
+    <div class="botoes">
+      <button type="button" class="voltar" id="voltar">Voltar</button>
+      <button type="button" class="confirmar" id="confirmar"></button>
+    </div>
+  </div>
+</div>
+
+<div class="camada camada-aviso" id="aviso" role="status" hidden>
+  <div class="caixa-aviso">
+    <svg aria-hidden="true" viewBox="0 0 104 104"><circle cx="52" cy="52" r="52"></circle><path d="M29 54l16 16 31-35"></path></svg>
+    <div class="aviso-titulo" id="aviso-titulo"></div>
+    <div class="aviso-texto" id="aviso-texto"></div>
+  </div>
+</div>
+
+<template id="modelo-linha">
+  <div class="linha">
+    <div class="aluno">
+      <div class="nome"></div>
+      <div class="final"></div>
+    </div>
+    <button type="button" class="almocar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"></path></svg>Almoçar</button>
+    <div class="situacao">Vai almoçar</div>
+    <button type="button" class="desfazer">Desfazer</button>
+  </div>
+</template>
+
+</body>
+</html>

@@ -47,7 +47,7 @@ Spec só de aparência não passa pelo testador. O codificador compara a tela co
 
 ## 4. Quando usar paralelo
 
-Só quando os specs não dependem um do outro, não têm arquivo em comum e não criam migração. No máximo dois por vez, até o processo se mostrar confiável.
+Só quando os specs não dependem um do outro, não têm arquivo em comum e não criam migração. São duas filas ao mesmo tempo, uma do servidor e uma do terminal. Dentro de cada fila, só ande em paralelo com spec sem arquivo em comum.
 
 - Cada spec ganha uma cópia de trabalho: `git worktree add .worktrees/NNN -b spec/NNN development`.
 - Passe ao agente o caminho completo da cópia. Ele trabalha só ali.

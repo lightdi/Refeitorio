@@ -134,4 +134,11 @@ export DEPURAR=1 BANCO_SENHA=teste
 .venv/bin/python manage.py gerar_dados_ficticios
 ```
 
-Ainda falta, nos specs da fase 0: subir o servidor.
+Subir o servidor (Django, PostgreSQL e Caddy), dentro de `servidor/`. Na primeira vez, copie o exemplo e preencha `CHAVE_SECRETA` e `BANCO_SENHA`:
+
+```bash
+cp .env.exemplo .env
+docker compose up -d --build
+```
+
+Confira em `http://localhost/saude/`; se a porta 80 estiver ocupada, mude `PORTA_HTTP` no `.env`. `docker compose down` para tudo e mantém os dados; com `-v`, apaga o banco.

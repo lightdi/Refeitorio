@@ -1,0 +1,19 @@
+{$ENDERECO_SITE} {
+	handle_path /static/* {
+		root * /srv/estaticos
+		file_server
+	}
+
+	# Responde por qualquer endereço, mesmo fora de HOSTS_PERMITIDOS.
+	handle /saude/ {
+		reverse_proxy web:8000 {
+			header_up Host localhost
+		}
+	}
+
+	# O Caddy troca o X-Forwarded-Proto recebido pelo protocolo verdadeiro.
+	# Não use `trusted_proxies` sem rever ATRAS_DO_PROXY no Django.
+	handle {
+		reverse_proxy web:8000
+	}
+}

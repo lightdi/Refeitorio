@@ -4,7 +4,6 @@ import string
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection, transaction
-from django.utils import timezone
 
 from contas.excecoes import RegraDeUsuario
 
@@ -90,12 +89,12 @@ def alterar_usuario(usuario, *, autor, nome, perfis, superusuario, ativo):
 
     if atual.is_active and not ativo:
         # Encerra as sessões da pessoa, sem trocar a senha: ver `Usuario`.
-        atual.date_joined = timezone.now()
+        atual.acessos_encerrados += 1
     atual.first_name = nome
     atual.is_superuser = superusuario
     atual.is_active = ativo
     atual.save(
-        update_fields=["first_name", "is_superuser", "is_active", "date_joined"]
+        update_fields=["first_name", "is_superuser", "is_active", "acessos_encerrados"]
     )
     atual.groups.set(grupos)
 

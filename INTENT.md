@@ -149,6 +149,7 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 - **Fase 3:** índice para achar os registros não enviados. Sem ele, o terminal lê a tabela inteira a cada envio.
 - **Fase 3:** a hora do registro é lida antes de esperar a trava do banco. Em dois toques opostos no mesmo instante, a última mudança pode ficar com a hora mais antiga, e o servidor escolheria a errada.
 - **Fase 3:** a tela do aluno só recarrega o cardápio e as turmas na virada do dia ou ao reabrir. A sincronização precisa avisar a tela. Também falta definir onde ficam as fotos sincronizadas.
+- **Antes de importar planilha real na VPS:** uma prévia abandonada deixa nome e matrícula na tabela de sessões até a pessoa voltar à importação. Falta uma limpeza periódica no servidor, a cada poucos minutos.
 - **Antes da fase 5:** cerca de 1% dos estragos de um único bit passam pelo `quick_check`, e o terminal sobe com alguma função dando erro. Comparar, ao ligar, a estrutura do banco com a esperada, sem tratar banco antigo como corrompido.
 - **Fase 5:** o quiosque só pode abrir a tela depois que `/saude/` responder. Sem isso, o navegador fica preso no erro dele.
 - **Fase 5:** o fuso do Armbian precisa ser `America/Fortaleza`, porque o ajuste da data usa o fuso do sistema.

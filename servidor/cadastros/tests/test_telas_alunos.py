@@ -442,6 +442,24 @@ def test_ca04_matricula_repetida_leva_ao_aluno_existente(navegador, turma, ativo
     assert retrato() == antes
 
 
+@pytest.mark.parametrize("digitada", ["K1", "k1"])
+def test_ca04_repetida_por_caractere_parecido_leva_ao_existente(navegador, turma, digitada):
+    from cadastros.excecoes import RegraDeCadastro
+    from cadastros.services import incluir_aluno
+
+    # O sinal de Kelvin parece um K e, para a restrição do banco, minúsculo é "k".
+    parecida = "\u212a1"
+    criar(turma, parecida, "Aluno Exemplo Almeida")
+    dados = {"matricula": digitada, "nome": "Aluna Exemplo Dantas"}
+
+    with pytest.raises(RegraDeCadastro):
+        incluir_aluno(**dados, turma=turma)
+    resposta = navegador.post("/alunos/novo/", {**dados, "turma": turma.pk})
+
+    assert f"/alunos/{quote(parecida)}/" in enderecos(resposta)
+    assert Aluno.objects.get().pk == parecida
+
+
 @pytest.mark.parametrize("matricula", ["", "   ", "12 34", "12-34", "12\x0034", "12\u200b34", "9" * 31, "novo"])
 def test_ca06_matricula_invalida_volta_ao_formulario(navegador, turma, matricula):
     resposta = navegador.post(

@@ -210,3 +210,18 @@ def test_ca06_sem_argumentos_anonimo_vai_para_entrar(chamar):
 
     confere_redirecionamento_para_entrar(resposta)
     assert not rodou
+
+
+# Mais de um perfil: basta ter um
+
+
+@pytest.mark.parametrize("grupo", GRUPOS)
+def test_contrato_com_varios_perfis_basta_ter_um(chamar, grupo):
+    from contas.perfis import ALUNOS, CARDAPIO, tem_perfil
+
+    usuario = criar_usuario(grupo)
+    resposta, rodou = chamar(usuario, CARDAPIO, ALUNOS)
+
+    assert tem_perfil(usuario, CARDAPIO, ALUNOS) is True
+    assert resposta.status_code == 200
+    assert rodou

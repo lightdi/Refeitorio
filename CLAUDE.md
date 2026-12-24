@@ -125,4 +125,12 @@ Subir o terminal, dentro de `terminal/`, só em `http://127.0.0.1:8000` (confira
 
 `TERMINAL_BANCO` e `TERMINAL_PORTA` vêm do ambiente; o arquivo `.env` não é lido sozinho.
 
-Ainda faltam, nos specs da fase 0: subir o servidor e gerar dados fictícios.
+Gerar dados fictícios, dentro de `servidor/`, só no desenvolvimento (`DEPURAR=1`) e com o banco no ar; rodar de novo só cria o que falta:
+
+```bash
+export DEPURAR=1 BANCO_SENHA=teste
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py gerar_dados_ficticios
+```
+
+Ainda falta, nos specs da fase 0: subir o servidor.

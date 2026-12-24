@@ -10,6 +10,12 @@ def criar_app(configuracao=None):
     app = Flask(__name__)
     app.config["TERMINAL_BANCO"] = os.environ.get("TERMINAL_BANCO", "terminal.sqlite3")
     app.config["TERMINAL_PORTA"] = int(os.environ.get("TERMINAL_PORTA", "8000"))
+    # Ainda sem uso: a sincronização entra na fase 3, e o backup, depois do piloto.
+    app.config["TERMINAL_SERVIDOR_URL"] = os.environ.get("TERMINAL_SERVIDOR_URL", "")
+    app.config["TERMINAL_BACKUP_HABILITADO"] = (
+        os.environ.get("TERMINAL_BACKUP_HABILITADO", "0") == "1"
+    )
+    app.config["TERMINAL_BACKUP_URL"] = os.environ.get("TERMINAL_BACKUP_URL", "")
     app.config.update(configuracao or {})
     banco.preparar(app.config["TERMINAL_BANCO"])
     app.register_blueprint(rotas)

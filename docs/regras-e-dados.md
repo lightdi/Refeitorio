@@ -114,7 +114,9 @@ Veja "Data e hora ao ligar", no `INTENT.md`.
 
 ## Backup local
 
-Entra na fase 3. Protege o que ainda não chegou ao servidor quando falta internet e o TV Box estraga.
+Fica para depois do piloto. Por enquanto existe só a configuração do terminal: `TERMINAL_BACKUP_HABILITADO` e `TERMINAL_BACKUP_URL`. Desabilitado, o terminal nunca o procura.
+
+Protege o que ainda não chegou ao servidor quando falta internet e o TV Box estraga.
 
 - É uma aplicação simples, em outra máquina da rede interna, nunca no TV Box. O terminal precisa alcançá-la sem internet.
 - Só guarda e devolve dados: registros, alunos, turmas e cardápios. Não tem tela nem regra de negócio.

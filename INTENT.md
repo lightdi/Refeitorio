@@ -67,10 +67,6 @@ Para implementar: o Flask não muda a hora sozinho. Ele chama um script próprio
 - Cadastro de cardápio para café, almoço e janta, escolhendo uma foto existente ou enviando uma nova.
 - Relatórios com gráficos e exportação para Excel.
 
-### Backup local
-
-- Um serviço simples em outra máquina da rede interna guarda uma cópia dos dados e dos registros do terminal, sempre ficando com o mais atual. Detalhes em `docs/regras-e-dados.md`.
-
 ### Sincronização
 
 - Uma rotina única roda ao ligar o TV Box e depois a cada 5 minutos. Ela envia os registros pendentes e baixa alunos, turmas, cardápios e fotos.
@@ -78,6 +74,7 @@ Para implementar: o Flask não muda a hora sozinho. Ele chama um script próprio
 ## Fora do escopo agora
 
 - **Intenção de almoço.** Uma segunda tela, na chegada, onde o aluno diz que vai almoçar, para comparar com quem almoçou de fato. Depende de máquinas em mais de um bloco. O modelo já prevê o campo `tipo`.
+- **Backup local.** Um serviço simples em outra máquina da rede interna. Por enquanto existe só a configuração em cada terminal: endereço e se está habilitado. Detalhes em `docs/regras-e-dados.md`.
 - Troca automática entre café, almoço e janta por horário.
 - Custo das refeições.
 - Previsão automática de refeições. Primeiro é preciso ter histórico.
@@ -105,7 +102,7 @@ Para implementar: o Flask não muda a hora sozinho. Ele chama um script próprio
 | 0. Base | Estrutura das duas aplicações, Docker Compose, testes, dados fictícios | Os dois projetos sobem e os testes passam |
 | 1. Alunos | Usuários, cursos, turmas e importação com prévia | Importar uma planilha real do SUAP, fora do Git |
 | 2. Terminal | Tela do aluno gravando no SQLite, com dados fictícios | Rodar no TV Box de verdade, com mouse |
-| 3. Sincronização | API, rotina de envio e recebimento, cardápio e fotos, backup local | Teste sem rede, teste da tomada e troca do banco do terminal por um vazio |
+| 3. Sincronização | API, rotina de envio e recebimento, cardápio e fotos | Teste sem rede e teste da tomada |
 | 4. Relatórios | Gráficos e exportação | Conferir os números à mão |
 | 5. Piloto | VPS com HTTPS e backup, quiosque automático | Uma semana de uso com uma turma |
 
@@ -138,6 +135,6 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?
 15. **Respondida.** O primeiro modelo não traz a turma: vale a escolhida na tela. Contra engano, bastam a prévia, que mostra quem vem de outra turma, e a segunda confirmação acima de 30% de inativos.
 16. **Respondida.** Os modelos de planilha ficam no código, cada um com teste.
-17. **Respondida em parte.** O backup local roda em outra máquina da rede interna, nunca no TV Box. Falta saber se a rede interna liga Sede e São Gonçalo sem depender da internet. Se ligar, uma máquina atende os dois. Se não, é uma em cada.
+17. **Respondida.** Cada terminal tem na configuração o endereço do servidor e o do backup, que pode estar habilitado ou não. Assim cada refeitório pode usar uma máquina própria ou a mesma. O serviço de backup fica para depois.
 18. **Fase 3.** Além da rotina de 5 minutos, enviar logo depois de cada registro, em segundo plano? Sugestão: sim.
-19. **Fase 2.** Com o banco corrompido ao ligar, o terminal não sobe. Sugestão: guardar o arquivo estragado à parte, criar um novo e recuperar os dados do backup local ou do servidor.
+19. **Fase 2.** Com o banco corrompido ao ligar, o terminal não sobe. Sugestão: guardar o arquivo estragado à parte, criar um novo e recuperar os dados do servidor.

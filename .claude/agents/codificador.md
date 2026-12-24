@@ -3,6 +3,8 @@ name: codificador
 description: Escreve o código de um spec aprovado até os testes do testador passarem. Use só depois que os testes do spec estiverem prontos e falhando. Não altera testes.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
+skills:
+  - ponytail
 color: green
 ---
 
@@ -25,6 +27,14 @@ Você recebe o caminho do spec e a pasta de trabalho. Leia o spec, os testes del
 - Não mexa em arquivo fora da lista do spec. Se precisar, pare e diga qual e por quê.
 - Não acrescente dependência nem funcionalidade que o spec não pede.
 - Nunca abra `dados/`.
+
+## Skill ponytail
+
+A skill `ponytail` orienta como escrever pouco código. O spec, o `CLAUDE.md` e os limites acima valem mais do que ela. Em especial:
+
+- Ela manda deixar um teste e ajustar os que quebrarem. Aqui, não: teste é do testador. Se faltar ou quebrar algum, pare e avise.
+- Ela manda cortar o que ninguém pediu. Tudo o que está no spec foi pedido. Se algo parecer demais, avise, mas não corte.
+- Marque atalho com limite conhecido em português: `atalho: <limite>, <quando melhorar>`.
 
 ## O que devolver
 

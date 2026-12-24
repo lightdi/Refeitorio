@@ -2,28 +2,37 @@
 
 O arquivo vem de fora e tem dados de menores: as mensagens de erro nunca citam o
 conteúdo de uma célula, nem o cabeçalho encontrado.
+
+As bibliotecas do Excel gastam memória e tempo sem fim com um arquivo montado para
+isso. Por isso só abrem o arquivo num processo separado e limitado, que é este mesmo
+módulo executado como programa. Ele não carrega o Django: não importe nada do projeto
+aqui.
 """
 
 import io
+import json
+import logging
 import os
+import subprocess
+import sys
+import traceback
 import unicodedata
-import warnings
 import zipfile
 from contextlib import contextmanager
 from dataclasses import dataclass
-
-import openpyxl
-import xlrd
+from itertools import islice
 
 TAMANHO_MAXIMO = 2 * 1024 * 1024
 MAXIMO_DE_ALUNOS = 1000
 MAXIMO_DA_MATRICULA = 30
 
-# Limites do que um .xlsx pequeno pode virar depois de aberto.
+# Limites do processo que abre o arquivo.
+MEMORIA_DO_LEITOR = 512 * 1024 * 1024
+SEGUNDOS_DO_LEITOR = 10
+RESPOSTA_MAXIMA = 5 * 1024 * 1024
+
 TAMANHO_MAXIMO_EXPANDIDO = 10 * 1024 * 1024
-MAXIMO_DE_MARCAS_XML = 500_000  # cada uma vira um objeto na memória
-ULTIMA_LINHA_DO_EXCEL = 1_048_576
-MAXIMO_DE_COLUNAS = 256  # o mesmo que cabe num .xls
+MAXIMO_DE_COLUNAS = 256  # no .xlsx, o mesmo que cabe num .xls
 
 ASSINATURA_XLS = bytes.fromhex("d0cf11e0a1b11ae1")
 ASSINATURA_XLSX = b"PK\x03\x04"
@@ -33,9 +42,13 @@ ARQUIVO_INVALIDO = (
 )
 ARQUIVO_GRANDE = "O arquivo é grande demais. O limite é de 2 MB."
 CONTEUDO_GRANDE = "O conteúdo da planilha é grande demais para ser lido."
+DEFEITO_NOSSO = "Não foi possível ler a planilha por uma falha do sistema."
 
-# Os avisos do openpyxl citam valores de células e iriam para o log.
-warnings.filterwarnings("ignore", module=r"openpyxl\.")
+# Tipos de falha que o leitor não recebe de uma biblioteca.
+CONTEUDO_DEMAIS = "conteúdo grande demais"
+TEMPO_ESGOTADO = "tempo esgotado"
+
+logger = logging.getLogger(__name__)
 
 
 class PlanilhaInvalida(Exception):
@@ -87,7 +100,10 @@ def ler_planilha(arquivo, modelo):
     if len(conteudo) > TAMANHO_MAXIMO:
         raise PlanilhaInvalida([ARQUIVO_GRANDE])
 
-    linhas = _linhas_preenchidas(conteudo)
+    if not conteudo.startswith((ASSINATURA_XLS, ASSINATURA_XLSX)):
+        raise PlanilhaInvalida([ARQUIVO_INVALIDO])
+
+    linhas = iter(_ler_em_outro_processo(conteudo))
     numero, cabecalho = next(linhas, (1, []))
     if numero != 1:
         cabecalho = []
@@ -166,9 +182,10 @@ def _problema_do_nome(nome):
     return None
 
 
-# Células: texto limpo, None se vazia ou NAO_E_TEXTO (número, data, erro de fórmula)
+# Células: texto limpo, None se vazia ou NAO_E_TEXTO (número, data, erro de fórmula).
+# O valor passa por JSON entre os dois processos.
 
-NAO_E_TEXTO = object()
+NAO_E_TEXTO = False
 
 
 def _celula(celulas, posicao):
@@ -186,117 +203,202 @@ def _simplificar(texto):
     return "".join(sem_acento.casefold().split())
 
 
-# Leitura dos dois formatos
+# Processo principal: pede a leitura e confere a resposta
 
 
-def _linhas_preenchidas(conteudo):
-    """Gera (número da linha no Excel, células), sem as linhas vazias."""
-    if conteudo.startswith(ASSINATURA_XLS):
-        linhas, converter = _abrir_xls(conteudo), _converter_xls
-    elif conteudo.startswith(ASSINATURA_XLSX):
-        linhas, converter = _abrir_xlsx(conteudo), _converter_xlsx
-    else:
-        raise PlanilhaInvalida([ARQUIVO_INVALIDO])
+def _ler_em_outro_processo(conteudo):
+    """Devolve as linhas preenchidas: [número da linha no Excel, células]."""
+    resposta = _executar_leitor(conteudo)
+    if "linhas" in resposta:
+        return resposta["linhas"]
+    if "defeito" in resposta:
+        logger.error("Defeito no leitor de planilhas: %s", resposta["defeito"])
+        raise PlanilhaInvalida([DEFEITO_NOSSO])
 
-    vazia = None
-    for numero, linha in enumerate(linhas, start=1):
-        # Uma linha com número absurdo faria o openpyxl gerar vazias sem fim.
-        if numero > ULTIMA_LINHA_DO_EXCEL:
-            raise PlanilhaInvalida([ARQUIVO_INVALIDO])
-        # O openpyxl repete o mesmo objeto nas linhas que faltam no arquivo, que
-        # podem ser um milhão. Basta examinar uma.
-        if linha is vazia:
-            continue
-        celulas = [converter(celula) for celula in linha]
-        if any(celula is not None for celula in celulas):
-            yield numero, celulas
-        else:
-            vazia = linha
+    falha = resposta["falha"]
+    logger.warning("Planilha recusada na leitura: %s", falha)
+    if falha in (CONTEUDO_DEMAIS, TEMPO_ESGOTADO, MemoryError.__name__):
+        raise PlanilhaInvalida([CONTEUDO_GRANDE])
+    raise PlanilhaInvalida([ARQUIVO_INVALIDO])
+
+
+def _executar_leitor(conteudo):
+    # Arquivos só em memória: nada do aluno vai para o disco.
+    with (
+        open(os.memfd_create("planilha"), "w+b") as entrada,
+        open(os.memfd_create("resposta"), "w+b") as saida,
+    ):
+        entrada.write(conteudo)
+        entrada.seek(0)
+        try:
+            # Se o tempo acabar, `run` mata e recolhe o processo. O ambiente vai vazio
+            # porque o nosso tem a chave secreta e a senha do banco.
+            processo = subprocess.run(
+                [sys.executable, "-I", __file__],
+                stdin=entrada,
+                stdout=saida,
+                stderr=subprocess.DEVNULL,
+                env={},
+                cwd="/",
+                timeout=SEGUNDOS_DO_LEITOR,
+            )
+        except subprocess.TimeoutExpired:
+            return {"falha": TEMPO_ESGOTADO}
+        if processo.returncode < 0:
+            return {"falha": f"processo encerrado pelo sinal {-processo.returncode}"}
+        if processo.returncode > 0:
+            return {"defeito": f"processo terminou com o código {processo.returncode}"}
+
+        saida.seek(0)
+        resposta = saida.read(RESPOSTA_MAXIMA + 1)
+    if len(resposta) > RESPOSTA_MAXIMA:
+        return {"falha": CONTEUDO_DEMAIS}
+    return json.loads(resposta)
+
+
+# Processo separado: só daqui para baixo se abre o arquivo
+
+
+class _FalhaNaLeitura(Exception):
+    """O arquivo não pôde ser lido. Leva só o tipo da falha, sem conteúdo."""
 
 
 @contextmanager
-def _falha_vira_planilha_invalida():
+def _falha_da_biblioteca():
     """Só para chamadas às bibliotecas, que falham de muitos jeitos com arquivo ruim.
 
-    A causa é omitida porque pode citar o conteúdo de uma célula.
+    Erro fora daqui é defeito nosso, e vai para o log como tal.
     """
     try:
         yield
-    except PlanilhaInvalida:
-        raise
-    except Exception:
-        raise PlanilhaInvalida([ARQUIVO_INVALIDO]) from None
+    except Exception as erro:
+        raise _FalhaNaLeitura(type(erro).__name__) from None
 
 
-def _abrir_xls(conteudo):
-    with _falha_vira_planilha_invalida(), open(os.devnull, "w") as sem_log:
+def _principal():
+    _limitar_processo()
+    saida = sys.stdout.buffer
+    # O que uma biblioteca escrever na tela não se mistura com a resposta.
+    sys.stdout = sys.stderr
+    saida.write(_montar_resposta(sys.stdin.buffer.read()))
+    saida.flush()
+
+
+def _limitar_processo():
+    import resource
+
+    for recurso, limite in [
+        (resource.RLIMIT_AS, MEMORIA_DO_LEITOR),
+        (resource.RLIMIT_FSIZE, RESPOSTA_MAXIMA),
+        # Se o processo principal morrer, ninguém mais mata este. Um segundo a mais
+        # para o tempo esgotado aparecer no log com o nome certo.
+        (resource.RLIMIT_CPU, SEGUNDOS_DO_LEITOR + 1),
+        # Sem despejo de memória no disco, que teria dados de alunos.
+        (resource.RLIMIT_CORE, 0),
+    ]:
+        resource.setrlimit(recurso, (limite, limite))
+
+
+def _montar_resposta(conteudo):
+    try:
+        # O cabeçalho, os alunos e mais uma, para o limite de linhas ser percebido.
+        linhas = list(islice(_linhas_preenchidas(conteudo), MAXIMO_DE_ALUNOS + 2))
+        resposta = json.dumps({"linhas": linhas}).encode()
+        if len(resposta) <= RESPOSTA_MAXIMA:
+            return resposta
+        erro = {"falha": CONTEUDO_DEMAIS}
+    except _FalhaNaLeitura as falha:
+        erro = {"falha": str(falha)}
+    except MemoryError:
+        erro = {"falha": MemoryError.__name__}
+    except Exception as defeito:
+        # Sem a mensagem, que pode citar uma célula.
+        local = traceback.extract_tb(defeito.__traceback__)[-1]
+        arquivo = os.path.basename(local.filename)
+        erro = {"defeito": f"{type(defeito).__name__} em {arquivo}:{local.lineno}"}
+    return json.dumps(erro).encode()
+
+
+def _linhas_preenchidas(conteudo):
+    if conteudo.startswith(ASSINATURA_XLS):
+        linhas = _linhas_xls(conteudo)
+    else:
+        linhas = _linhas_xlsx(conteudo)
+    for numero, celulas in enumerate(linhas, start=1):
+        # `count` porque as linhas vazias podem ser um milhão.
+        if celulas.count(None) < len(celulas):
+            yield numero, celulas
+
+
+def _linhas_xls(conteudo):
+    import xlrd
+
+    def converter(celula):
+        if celula.ctype in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK):
+            return None
+        if celula.ctype == xlrd.XL_CELL_TEXT:
+            return _limpar(celula.value)
+        return NAO_E_TEXTO
+
+    with _falha_da_biblioteca():
         # ragged_rows: sem ele, uma célula distante enche a memória de vazias.
         livro = xlrd.open_workbook(
-            file_contents=conteudo, logfile=sem_log, on_demand=True, ragged_rows=True
+            file_contents=conteudo, logfile=sys.stderr, on_demand=True, ragged_rows=True
         )
         aba = livro.sheet_by_index(0)
-        for indice in range(aba.nrows):
-            yield aba.row(indice)
+    for indice in range(aba.nrows):
+        yield [converter(celula) for celula in aba.row(indice)]
 
 
-def _converter_xls(celula):
-    if celula.ctype in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK):
-        return None
-    if celula.ctype == xlrd.XL_CELL_TEXT:
-        return _limpar(celula.value)
-    return NAO_E_TEXTO
+def _linhas_xlsx(conteudo):
+    import openpyxl
 
+    def converter(celula):
+        if celula.value is None:
+            return None
+        if celula.data_type == "s":
+            return _limpar(celula.value)
+        return NAO_E_TEXTO
 
-def _abrir_xlsx(conteudo):
-    with _falha_vira_planilha_invalida():
+    _conferir_pacote(conteudo)
+    with _falha_da_biblioteca():
         # data_only: o valor da fórmula, e não o texto dela.
         livro = openpyxl.load_workbook(
-            _reempacotar(conteudo), read_only=True, data_only=True, keep_links=False
+            io.BytesIO(conteudo), read_only=True, data_only=True, keep_links=False
         )
         aba = livro.worksheets[0]
         # A dimensão declarada no arquivo pode ser falsa e esconder linhas.
         aba.reset_dimensions()
-        yield from aba.iter_rows(max_col=MAXIMO_DE_COLUNAS)
+        linhas = aba.iter_rows(max_col=MAXIMO_DE_COLUNAS)
+
+    anterior, celulas = None, []
+    while True:
+        with _falha_da_biblioteca():
+            linha = next(linhas, None)
+        if linha is None:
+            return
+        # O openpyxl repete o mesmo objeto nas linhas que faltam no arquivo, que
+        # podem ser um milhão. Basta converter uma.
+        if linha is not anterior:
+            anterior, celulas = linha, [converter(celula) for celula in linha]
+        yield celulas
 
 
-def _converter_xlsx(celula):
-    if celula.value is None:
-        return None
-    if celula.data_type == "s":
-        return _limpar(celula.value)
-    return NAO_E_TEXTO
+def _conferir_pacote(conteudo):
+    """Recusa o .xlsx que se expande demais, no zip ou por entidades do XML."""
+    with _falha_da_biblioteca():
+        pacote = zipfile.ZipFile(io.BytesIO(conteudo))
+    # As imagens não são lidas, e um SVG pode ter DOCTYPE.
+    partes = [p for p in pacote.infolist() if not p.filename.startswith("xl/media/")]
+    if sum(parte.file_size for parte in partes) > TAMANHO_MAXIMO_EXPANDIDO:
+        raise _FalhaNaLeitura(CONTEUDO_DEMAIS)
+    for parte in partes:
+        with _falha_da_biblioteca():
+            dados = pacote.read(parte)
+        # O Excel não usa DOCTYPE. Sem os zeros, a busca vale também para UTF-16.
+        if b"<!DOCTYPE" in dados.replace(b"\0", b""):
+            raise _FalhaNaLeitura("DOCTYPE no XML")
 
 
-def _reempacotar(conteudo):
-    """Expande o .xlsx com limite e devolve uma cópia que o openpyxl pode abrir."""
-    copia = io.BytesIO()
-    with (
-        zipfile.ZipFile(io.BytesIO(conteudo)) as original,
-        zipfile.ZipFile(copia, "w") as pacote,
-    ):
-        # As imagens não são usadas.
-        partes = [p for p in original.infolist() if not p.filename.startswith("xl/media/")]
-        if sum(parte.file_size for parte in partes) > TAMANHO_MAXIMO_EXPANDIDO:
-            raise PlanilhaInvalida([CONTEUDO_GRANDE])
-        marcas = 0
-        for parte in partes:
-            dados = _expandir(original, parte)
-            marcas += dados.count(b"<")
-            if marcas > MAXIMO_DE_MARCAS_XML:
-                raise PlanilhaInvalida([CONTEUDO_GRANDE])
-            # O Excel não usa DOCTYPE, que permite multiplicar texto por entidades.
-            # Sem os zeros, a busca vale também para UTF-16.
-            if b"<!DOCTYPE" in dados.replace(b"\0", b""):
-                raise PlanilhaInvalida([ARQUIVO_INVALIDO])
-            pacote.writestr(parte.filename, dados)
-    copia.seek(0)
-    return copia
-
-
-def _expandir(original, parte):
-    # Os outros métodos de compressão não deixam limitar cada leitura.
-    if parte.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
-        raise PlanilhaInvalida([ARQUIVO_INVALIDO])
-    # Em pedaços, a leitura para no tamanho declarado, mesmo que ele seja falso.
-    with original.open(parte) as origem:
-        return b"".join(iter(lambda: origem.read(64 * 1024), b""))
+if __name__ == "__main__":
+    _principal()

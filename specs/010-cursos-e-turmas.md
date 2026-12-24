@@ -17,6 +17,11 @@ O perfil Alunos cadastra cursos e turmas, e o superusuário também cadastra ref
 - Nome vazio, ou repetido depois da limpeza e sem diferenciar maiúsculas, é recusado com mensagem clara, sem erro 500.
 - Nada é apagado, só inativado. Turma com aluno ativo não pode ser inativada, nem curso com turma ativa: a mensagem diz quantos restam.
 - Inativo some das listas de escolha das outras telas e continua nesta, marcado.
+- Endereços: `/cursos/`, `/cursos/novo/`, `/cursos/<id>/`, `/turmas/nova/` (aceita `?curso=<id>`), `/turmas/<id>/`, `/refeitorios/`, `/refeitorios/novo/` e `/refeitorios/<id>/`. Id inexistente dá 404.
+- Os campos dos formulários têm os nomes dos campos do modelo. Depois de salvar, volta à lista: `/cursos/` para curso e turma, `/refeitorios/` para refeitório. Erro de regra volta 200, com a mensagem e o que a pessoa digitou.
+- `salvar_x(objeto=None, *, <campos do modelo>)` devolve o objeto gravado; sem objeto, cria. Inativar é salvar com o campo de situação do modelo (`ativo` ou `ativa`).
+- Turma nova ou reativada exige curso ativo. Nome maior que o campo é recusado, como os outros erros de regra.
+- O menu ganha "Cursos e turmas" (perfil Alunos) e "Refeitórios" (só o superusuário).
 
 ## Critérios de aceite
 
@@ -31,7 +36,7 @@ O perfil Alunos cadastra cursos e turmas, e o superusuário também cadastra ref
 ## Arquivos
 
 - Criar: `servidor/cadastros/views.py`, `servidor/cadastros/urls.py`, `servidor/cadastros/forms.py`, templates, testes
-- Alterar: `servidor/cadastros/services.py`, `servidor/cadastros/excecoes.py`, `servidor/config/urls.py`, menu em `servidor/templates/`
+- Alterar: `servidor/cadastros/services.py`, `servidor/cadastros/excecoes.py`, `servidor/config/urls.py`, `servidor/contas/menu.py`
 
 ## Fora deste spec
 

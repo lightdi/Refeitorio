@@ -3,7 +3,10 @@
 {% block conteudo %}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
   <div><h1>Alunos</h1><p class="m-0 text-secondary">{{ alunos_ativos }} aluno{{ alunos_ativos|pluralize }} ativo{{ alunos_ativos|pluralize }} e {{ turmas_ativas }} turma{{ turmas_ativas|pluralize }} ativa{{ turmas_ativas|pluralize }}</p></div>
-  <a class="btn btn-primary" href="{% url 'aluno_novo' %}">Novo aluno</a>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-secondary" href="{% url 'aluno_novo' %}">Novo aluno</a>
+    <a class="btn btn-primary" href="{% url 'importar' %}">Importar planilha</a>
+  </div>
 </div>
 <div class="card"><div class="card-body">
   <form class="filtros">

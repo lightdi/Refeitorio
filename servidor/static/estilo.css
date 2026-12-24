@@ -226,3 +226,21 @@ h1 { overflow-wrap: anywhere; }
 .senha-provisoria dd { margin-bottom: 14px; }
 .senha-provisoria dd:last-child { margin-bottom: 0; }
 .senha-provisoria code { font-size: 26px; letter-spacing: .06em; color: inherit; overflow-wrap: anywhere; user-select: all; }
+
+/* Importação */
+
+.importar { max-width: none; }
+.importar .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+/* O botão do navegador, dentro do campo, na altura dos outros campos. */
+.importar input[type="file"] { line-height: 30px; }
+
+.recusada { border-width: 2px; }
+.recusada strong { color: var(--vermelho); }
+.recusada ul { margin: 8px 0 0; padding-left: 20px; }
+
+.escolhido { display: flex; flex-wrap: wrap; gap: 14px 40px; margin: 0; }
+.escolhido dt { font-size: 14px; font-weight: 600; color: #3F4B44; }
+.escolhido dd { margin: 0; font-weight: 600; }
+
+.contagem { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.contagem strong { display: block; font-size: 30px; line-height: 1.2; font-weight: 800; }

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Importar alunos{% endblock %}
+{% block conteudo %}
+<div><h1>Importar alunos</h1><p class="m-0 text-secondary">Uma planilha por turma. Nada é gravado antes de você confirmar.</p></div>
+<div class="alert alert-warning"><strong>Na virada do ano, importe do último ano para o primeiro.</strong> Assim, quem passou de ano já saiu da turma antiga quando ela for importada.</div>
+<div class="card"><div class="card-body">
+  <form method="post" enctype="multipart/form-data" class="formulario importar">
+    {% csrf_token %}
+    <div class="campos">
+      {% for campo in form %}{% include "campo.html" %}{% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-primary">Ver o que vai mudar</button>
+      <a class="btn btn-secondary" href="{% url 'alunos' %}">Voltar para alunos</a>
+    </div>
+  </form>
+</div></div>
+{% if erros %}
+<div class="alert alert-danger recusada nome" role="alert">
+  <strong>Planilha recusada.</strong>
+  {% if erros|length == 1 %}{{ erros.0 }}{% else %}Nada foi gravado. Corrija a planilha e envie de novo.
+  <ul>{% for erro in erros %}<li>{{ erro }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

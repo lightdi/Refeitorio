@@ -7,6 +7,7 @@ Nada aqui usa o banco.
 
 import io
 import re
+import sys
 import unicodedata
 import zipfile
 
@@ -679,3 +680,33 @@ def test_ca10_dimensao_falsa_nao_esconde_linhas():
     )
 
     assert como_tuplas(ler(conteudo)) == ESPERADO
+
+
+# Isolamento do processo que abre o arquivo
+
+
+def test_ca11_o_processo_da_leitura_nao_recebe_o_ambiente(tmp_path, monkeypatch):
+    """Um arquivo malicioso não pode alcançar a chave secreta nem a senha do banco.
+
+    No lugar do Python entra um programa que anota o ambiente e chama o Python.
+    """
+    anotado = tmp_path / "ambiente"
+    programa = tmp_path / "python"
+    programa.write_text(
+        f"#!{sys.executable} -I\n"
+        "import os, sys\n"
+        "ambiente = open('/proc/self/environ', 'rb').read()\n"
+        f"open({str(anotado)!r}, 'wb').write(ambiente)\n"
+        f"os.execv({sys.executable!r}, [{sys.executable!r}, *sys.argv[1:]])\n"
+    )
+    programa.chmod(0o700)
+    monkeypatch.setenv("CHAVE_SECRETA", "chave-ficticia-do-teste")
+    monkeypatch.setenv("BANCO_SENHA", "senha-ficticia-do-teste")
+    monkeypatch.setattr(sys, "executable", str(programa))
+
+    planilha = ler(gerar_xls(linhas_do_modelo()))
+
+    assert como_tuplas(planilha) == ESPERADO
+    ambiente = anotado.read_bytes()
+    assert b"CHAVE_SECRETA" not in ambiente
+    assert b"ficticia-do-teste" not in ambiente

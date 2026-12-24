@@ -698,3 +698,21 @@ def test_contrato_id_inexistente_responde_404(cliente, chefe, metodo, rota):
     )
 
     assert resposta.status_code == 404
+
+
+# Nome obrigatório
+
+
+@pytest.mark.parametrize("nome", ["", "   "])
+def test_contrato_nome_vazio_nao_cria_nem_altera(cliente, nome):
+    usuario = pessoa("pessoa.exemplo", *DOIS_PERFIS)
+    antes = retrato(usuario)
+
+    criar = cliente.post("/usuarios/novo/", NOVA | dados(nome, DOIS_PERFIS))
+    editar = cliente.post(
+        f"/usuarios/{usuario.pk}/", dados(nome, DOIS_PERFIS, ativo=True)
+    )
+
+    assert (criar.status_code, editar.status_code) == (200, 200)
+    assert get_user_model().objects.count() == 2
+    assert retrato(usuario) == antes

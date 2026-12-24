@@ -13,7 +13,7 @@ O superusuário cadastra as outras pessoas, escolhe os perfis e redefine senhas.
 
 - `/usuarios/` (lista), `/usuarios/novo/`, `/usuarios/<id>/` (editar) e `POST /usuarios/<id>/senha/`. Só o superusuário.
 - `contas.services`: `criar_usuario(nome, login, perfis, superusuario=False)` devolve `(usuario, senha)`; `redefinir_senha(usuario)` devolve a senha; `alterar_usuario(usuario, *, autor, nome, perfis, superusuario, ativo)`, em que `autor` é quem está alterando. `perfis` são os nomes dos grupos. Erro de regra: `contas.excecoes.RegraDeUsuario`, com mensagem para a tela.
-- Campos dos formulários: `nome` (gravado em `first_name`), `login` (só ao criar; ao editar é ignorado), `perfis` (valores iguais aos nomes dos grupos), `superusuario` e `ativo` (este só ao editar).
+- Campos dos formulários: `nome` (obrigatório, gravado em `first_name`), `login` (só ao criar; ao editar é ignorado), `perfis` (valores iguais aos nomes dos grupos), `superusuario` e `ativo` (este só ao editar).
 - `POST /usuarios/novo/` e `POST /usuarios/<id>/senha/` respondem 200 com a senha provisória na própria página, sem redirecionar, com `Cache-Control: no-store`. Editar volta à lista.
 - Erro de regra volta 200 com a mensagem e o que foi digitado. Id inexistente: 404. `GET` em `/usuarios/<id>/senha/`: 405.
 - A senha provisória é gerada pelo sistema com `secrets`, com pelo menos 10 caracteres e sem os que se confundem (0, O, 1, l, I). Aparece uma vez só, na resposta. Não vai para log nem para a sessão.

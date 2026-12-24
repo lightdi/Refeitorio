@@ -1,7 +1,7 @@
 # 016: tela do aluno
 
 - **Fase:** 2
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 015
 - **Pode ser paralelo com:** qualquer spec do servidor (007 a 013)
 

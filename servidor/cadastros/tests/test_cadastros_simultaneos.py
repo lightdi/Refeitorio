@@ -63,17 +63,25 @@ def test_contrato_impasse_na_troca_de_nomes_e_recusado(modelo, salvar):
     """Esta conexão troca os dois nomes; a outra pessoa tenta dar a A o nome de B.
 
     Ela trava A e espera por B. Só então esta conexão pede A, e o impasse é certo.
-    Quem espera há mais tempo confere primeiro, e por isso é ela a derrubada.
+    Quem confere o impasse primeiro é derrubado. Os prazos garantem que seja a outra:
+    com o padrão nas duas, um atraso da máquina derrubava a conexão do teste.
     """
     a = modelo.objects.create(nome="Exemplo A")
     b = modelo.objects.create(nome="Exemplo B")
     with pytest.raises(RegraDeCadastro) as repetido:
         salvar(a, nome="Exemplo B", ativo=True)
-    outra = OutraPessoa(lambda: salvar(a, nome="Exemplo B", ativo=True))
+
+    def renomear():
+        with connection.cursor() as cursor:
+            cursor.execute("SET deadlock_timeout = '3s'")
+        salvar(a, nome="Exemplo B", ativo=True)
+
+    outra = OutraPessoa(renomear)
 
     with transaction.atomic():
         with connection.cursor() as cursor:
             cursor.execute(f"SET LOCAL lock_timeout = '{PRAZO}s'")
+            cursor.execute("SET LOCAL deadlock_timeout = '1min'")
         modelo.objects.filter(pk=b.pk).update(nome="Provisório")
         outra.comecar()
         assert outra.linha.is_alive(), f"não esperou: {outra.erro!r}"

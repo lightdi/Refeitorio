@@ -15,7 +15,7 @@ O perfil Alunos encontra um aluno, inclui quem chegou no meio do ano e corrige t
 - `/alunos/novo/` e `/alunos/<matricula>/`. Perfil Alunos e superusuário.
 - `cadastros.services`: `incluir_aluno(*, matricula, nome, turma)` e `alterar_aluno(aluno, *, nome, turma, ativo)` devolvem o aluno. Erro de regra: `RegraDeCadastro`.
 - Os campos dos formulários têm os nomes dos parâmetros. `ativo` só aparece ao editar, e matrícula enviada ao editar é ignorada. Depois de salvar, volta a `/alunos/`.
-- Filtros por endereço: `?curso=<id>&turma=<id>&situacao=ativos|inativos|todos&busca=<texto>&pagina=<n>`. Valor inválido é ignorado, sem erro 500. Turma que não é do curso escolhido também é ignorada: vale o curso. A paginação mantém os filtros.
+- Filtros por endereço: `?curso=<id>&turma=<id>&situacao=ativos|inativos|todos&busca=<texto>&pagina=<n>`. Valor inválido é ignorado, sem erro 500. Turma que não é do curso escolhido também é ignorada: vale o curso. Página fora do intervalo abre a última; texto no lugar do número abre a primeira. A paginação mantém os filtros.
 - A busca por nome não diferencia maiúsculas nem acentos: "jose" acha "José". Sem extensão nova no banco, o texto é comparado em Python ou por função do próprio PostgreSQL. `%` e `_` são texto comum.
 - Matrícula: texto de até 30 letras ou números, sem acento, com a caixa mantida. Espaços nas pontas são limpos. Precisa ter ao menos um número: assim nunca se confunde com um endereço, como `/alunos/novo/`. Não muda depois de criada.
 - Matrícula que só difere em maiúsculas de outra já existente é repetida. Quem garante é o banco, com uma restrição única sem diferenciar maiúsculas.

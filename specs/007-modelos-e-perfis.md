@@ -13,9 +13,9 @@ Todas as migrações da fase 1 ficam aqui: a senha provisória, o histórico de 
 
 - `Usuario.deve_trocar_senha`: verdadeiro ou falso, padrão falso. O teste do 002 que exige usuário sem campo extra muda junto, pelo testador, para aceitar só este campo.
 - O nome completo da pessoa fica em `first_name`.
-- `cadastros.models.Importacao(turma, modelo, usuario, quando, totais)`: `modelo` é a chave do modelo da planilha, `quando` é preenchido sozinho e `totais` é um JSON só com números. Turma e usuário com `PROTECT`.
+- `cadastros.models.Importacao(turma, modelo, usuario, quando, totais)`: `modelo` é a chave do modelo da planilha, `quando` é preenchido sozinho e `totais` é um JSON só com números, cuidado por quem grava (spec 013). Turma e usuário com `PROTECT`.
 - Grupos criados por migração: `Cardápio` e `Alunos`.
-- `contas.perfis`: `CARDAPIO`, `ALUNOS`, `tem_perfil(usuario, *perfis)` e o decorador `exige_perfil(*perfis)`. O superusuário ativo passa sempre. Usuário inativo, nunca.
+- `contas.perfis`: `CARDAPIO`, `ALUNOS`, `tem_perfil(usuario, *perfis)` e o decorador `exige_perfil(*perfis)`. Com mais de um perfil, basta ter um. O superusuário ativo passa sempre. Usuário inativo, nunca.
 - `exige_perfil`: sem login, redireciona para `/entrar/?next=...`; com login e sem perfil, 403. Sem argumentos, só o superusuário passa.
 
 ## Critérios de aceite

@@ -125,19 +125,19 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 4. Quem vê os relatórios? Suposição atual: os dois perfis veem os totais, e só o perfil Alunos e o superusuário veem dados por aluno.
 5. Qual VPS e qual endereço serão usados?
 6. Por quanto tempo guardar os registros individuais? Vale consultar o encarregado de dados do instituto.
-7. **Fase 2.** Qual é o modelo do TV Box, a memória e a versão do Armbian? Suposição atual: Python 3.11 ou mais novo.
+7. **Fase 2.** Qual é o modelo do TV Box, a memória e a versão do Armbian? Suposição atual: Python 3.11 ou mais novo. Modelo informado: MXQ Pro 5G 4K, nome usado em placas com chips diferentes (RK3229, H3, H313). Falta confirmar, nos dois aparelhos, o chip, a memória e se o Armbian roda.
 8. **Respondida.** Na virada do ano, importar do último ano para o primeiro. Assim quem passou de ano já saiu da turma antiga quando ela é importada, e o alerta de 30% dispara só na turma do último ano. A tela de importação traz essa orientação.
 9. **Respondida para o primeiro modelo:** a matrícula vem como texto, com 12 dígitos. Conferir em cada modelo novo.
 10. **Respondida.** O botão "Não" saiu. Fica só "Almoçar", com "Desfazer" para corrigir engano.
 11. **Respondida.** A tela do aluno mostra só os 4 últimos dígitos da matrícula.
-12. **Fase 2.** Proposta no spec 018: a data aceita vai até 120 dias depois do último registro ou da última sincronização.
+12. **Fase 2.** Decidido no spec 018: a data aceita vai até 120 dias depois do último registro ou da última sincronização.
 13. **Fase 3.** Com a data muito errada, o HTTPS falha e o terminal não consegue acertar a hora pelo servidor. Sugestão: usar NTP antes. A rede do campus libera a porta UDP 123?
 14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?
 15. **Respondida.** O primeiro modelo não traz a turma: vale a escolhida na tela. Contra engano, bastam a prévia, que mostra quem vem de outra turma, e a segunda confirmação acima de 30% de inativos.
 16. **Respondida.** Os modelos de planilha ficam no código, cada um com teste.
 17. **Respondida.** Cada terminal tem na configuração o endereço do servidor e o do backup, que pode estar habilitado ou não. Assim cada refeitório pode usar uma máquina própria ou a mesma. O serviço de backup fica para depois.
 18. **Fase 3.** Além da rotina de 5 minutos, enviar logo depois de cada registro, em segundo plano? Sugestão: sim.
-19. **Fase 2.** Proposta no spec 017: guardar o arquivo estragado à parte e começar um banco novo.
+19. **Fase 2.** Decidido no spec 017: guardar o arquivo estragado à parte e começar um banco novo.
 20. **Respondida.** Dá para incluir, corrigir o nome, trocar de turma e inativar um aluno à mão, além da planilha.
 21. **Respondida.** Um usuário pode ter os dois perfis, Cardápio e Alunos.
 22. **Respondida.** Quem esquece a senha pede ao superusuário, que define uma provisória. Ela é trocada no primeiro acesso.
@@ -147,6 +147,8 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 
 - **Fase 1:** limpar espaços sobrando em nomes e matrículas, no cadastro e na importação. Hoje "Informática " é aceito como outro curso.
 - **Fase 1:** conferir se o Caddy serve os estáticos de verdade, quando entrar o Bootstrap.
+- **Fase 3:** índice para achar os registros não enviados. Sem ele, o terminal lê a tabela inteira a cada envio.
+- **Fase 5:** a instalação no TV Box precisa garantir o pacote `tzdata`. Sem ele, o terminal não sobe. Medir no aparelho quanto demora a conferência do banco ao ligar.
 - **Antes da fase 5:** cookies seguros e HSTS.
 - **Antes da fase 5:** prazo curto de conexão com o banco. Com ele travado, `/saude/` demora cerca de 30 segundos e devolve 500 em vez de 503.
 - **Antes da fase 5:** limite de tentativas ao entrar. O sistema ficará na internet com dados de menores.

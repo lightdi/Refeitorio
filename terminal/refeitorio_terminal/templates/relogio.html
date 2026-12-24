@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data e hora: Refeitório Estudantil</title>
+<link rel="icon" href="{{ url_for('static', filename='logo.jpg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='tela.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='relogio.css') }}">
+<script src="{{ url_for('static', filename='relogio.js') }}" defer></script>
+</head>
+<body>
+
+<header class="topo">
+  <img class="logo" src="{{ url_for('static', filename='logo.jpg') }}" alt="Instituto Federal">
+  <div class="topo-nome">
+    <h1>Refeitório Estudantil</h1>
+    <div class="campus">IFSertãoPB, Campus Sousa</div>
+  </div>
+</header>
+
+<main class="data">
+  <p class="espera" id="espera" role="status">Carregando…</p>
+
+  <section class="cartao" id="conferir" hidden>
+    <p class="chamada" id="chamada"></p>
+    <h2 class="agora"><span id="dia"></span><span id="hora"></span></h2>
+    <p class="erro" id="erro-conferir" role="alert" hidden></p>
+    <div class="botoes">
+      <button type="button" class="secundario" id="abrir-ajuste">Ajustar</button>
+      <button type="button" class="confirmar" id="esta-certo">Está certo</button>
+    </div>
+  </section>
+
+  <section class="cartao" id="ajustar" hidden>
+    <h2 class="escolhida" id="escolhida"></h2>
+    <div class="campos" id="campos"></div>
+    <p class="erro" id="erro-ajustar" role="alert" hidden></p>
+    <div class="botoes">
+      <button type="button" class="voltar" id="voltar">Voltar</button>
+      <button type="button" class="confirmar" id="salvar">Salvar data e hora</button>
+    </div>
+  </section>
+</main>
+
+<div class="camada" id="volta" role="dialog" aria-modal="true" aria-labelledby="aviso-volta" hidden>
+  <div class="caixa">
+    <h2 id="data-volta"></h2>
+    <p class="pergunta" id="aviso-volta"></p>
+    <div class="botoes">
+      <button type="button" class="voltar" id="corrigir">Corrigir</button>
+      <button type="button" class="confirmar" id="confirmar-volta">Sim, está certa</button>
+    </div>
+  </div>
+</div>
+
+<template id="modelo-campo">
+  <div class="campo">
+    <div class="campo-nome"></div>
+    <button type="button" class="passo mais"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"></path></svg></button>
+    <div class="campo-valor"></div>
+    <button type="button" class="passo menos"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16"></path></svg></button>
+  </div>
+</template>
+
+</body>
+</html>

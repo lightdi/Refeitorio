@@ -89,6 +89,11 @@ function criarCarga(carregar, aoFalhar) {
 
 async function conferirDia() {
   const { resposta } = await pedir("/", { method: "HEAD" });
+  if (resposta.redirected) {
+    // A data do terminal ainda não foi confirmada.
+    location.replace(resposta.url);
+    return false;
+  }
   const dia = resposta.headers.get("X-Hoje");
   if (!dia || dia === hoje) return false;
   hoje = dia;

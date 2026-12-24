@@ -51,7 +51,7 @@ Toda vez que o TV Box liga, a data e a hora são conferidas antes de a tela do a
 2. **Com internet:** acerta o relógio pelo servidor e abre a tela do aluno, sem perguntar nada.
 3. **Sem internet:** mostra a data e a hora do aparelho, bem grandes, como em "Hoje é quinta-feira, 24 de dezembro, 10:40?". Há dois botões: "Está certo" e "Ajustar".
 4. **Data com certeza errada:** se ela for anterior ao último registro salvo ou à última sincronização, "Está certo" não aparece. Só resta ajustar.
-5. "Ajustar" abre botões grandes de mais e de menos para dia, mês, ano, hora e minuto. Tudo por toque ou mouse, sem teclado. Uma data anterior ao último registro não é aceita.
+5. "Ajustar" abre botões grandes de mais e de menos para dia, mês, ano, hora e minuto. Tudo por toque ou mouse, sem teclado. Uma data anterior ao último registro pede uma segunda confirmação, que diz até que dia o terminal já foi usado. Assim, uma data adiantada confirmada por engano tem conserto.
 6. Se a internet voltar durante essa etapa, o terminal acerta a hora sozinho e abre a tela do aluno.
 7. Enquanto a data não for confirmada, nenhum aluno registra.
 8. O ajuste só existe ao ligar. O aluno não chega a ele pela tela da fila.
@@ -130,7 +130,7 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 9. **Respondida para o primeiro modelo:** a matrícula vem como texto, com 12 dígitos. Conferir em cada modelo novo.
 10. **Respondida.** O botão "Não" saiu. Fica só "Almoçar", com "Desfazer" para corrigir engano.
 11. **Respondida.** A tela do aluno mostra só os 4 últimos dígitos da matrícula.
-12. **Fase 2.** Decidido no spec 018: a data aceita vai até 120 dias depois do último registro ou da última sincronização.
+12. **Fase 2.** Decidido no spec 018: a data aceita vai até 120 dias depois do último registro ou da última sincronização, e voltar para antes deles pede uma segunda confirmação. Falta decidir o que fazer se o terminal ficar mais de 120 dias parado e sem internet, como numa greve: hoje só um técnico resolve.
 13. **Fase 3.** Com a data muito errada, o HTTPS falha e o terminal não consegue acertar a hora pelo servidor. Sugestão: usar NTP antes. A rede do campus libera a porta UDP 123?
 14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?
 15. **Respondida.** O primeiro modelo não traz a turma: vale a escolhida na tela. Contra engano, bastam a prévia, que mostra quem vem de outra turma, e a segunda confirmação acima de 30% de inativos.
@@ -151,6 +151,8 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 - **Fase 3:** a tela do aluno só recarrega o cardápio e as turmas na virada do dia ou ao reabrir. A sincronização precisa avisar a tela. Também falta definir onde ficam as fotos sincronizadas.
 - **Antes de importar planilha real na VPS:** uma prévia abandonada deixa nome e matrícula na tabela de sessões até a pessoa voltar à importação. Falta uma limpeza periódica no servidor, a cada poucos minutos.
 - **Antes da fase 5:** cerca de 1% dos estragos de um único bit passam pelo `quick_check`, e o terminal sobe com alguma função dando erro. Comparar, ao ligar, a estrutura do banco com a esperada, sem tratar banco antigo como corrompido.
+- **Fase 3:** registros feitos com a data adiantada por engano ficam no dia errado, e nesse dia os alunos aparecerão como já registrados. Decidir como corrigir.
+- **Fase 5:** conferir no TV Box o ajuste do relógio de verdade: versão do systemd, se existe serviço de hora automática e quanto demora o `set-ntp`. Até aqui, ele só foi testado com um substituto.
 - **Fase 5:** o quiosque só pode abrir a tela depois que `/saude/` responder. Sem isso, o navegador fica preso no erro dele.
 - **Fase 5:** o fuso do Armbian precisa ser `America/Fortaleza`, porque o ajuste da data usa o fuso do sistema.
 - **Fase 5:** a instalação no TV Box precisa garantir o pacote `tzdata`. Sem ele, o terminal não sobe. Medir no aparelho quanto demora a conferência do banco ao ligar.

@@ -2,10 +2,10 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime
 
-from flask import Blueprint, current_app, jsonify, render_template, request
+from flask import Blueprint, current_app, jsonify, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
 
-from . import banco, excecoes, services
+from . import banco, excecoes, relogio, services
 
 rotas = Blueprint("rotas", __name__)
 
@@ -14,6 +14,13 @@ SITUACOES = {
     excecoes.AlunoDesconhecido: 404,
     excecoes.TurmaDesconhecida: 404,
     excecoes.SemRegistroHoje: 409,
+    excecoes.DataNaoConfirmada: 409,
+    excecoes.DataJaConfirmada: 409,
+    excecoes.DataNaoPodeSerConfirmada: 409,
+    excecoes.DataForaDosLimites: 409,
+    excecoes.VoltaPrecisaConfirmar: 409,
+    excecoes.AparelhoNaoReconhecido: 503,
+    excecoes.AjusteFalhou: 503,
 }
 
 # A tela só carrega e só chama o próprio terminal.
@@ -22,6 +29,11 @@ POLITICA_DE_CONTEUDO = (
     "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
     "frame-ancestors 'none'"
 )
+# no-store: ao religar, o navegador não pode reabrir a tela guardada e pular a data.
+CABECALHOS_DA_TELA = {
+    "Content-Security-Policy": POLITICA_DE_CONTEUDO,
+    "Cache-Control": "no-store",
+}
 
 
 def agora():
@@ -30,12 +42,60 @@ def agora():
 
 @rotas.get("/")
 def tela_do_aluno():
+    if not _data_confirmada():
+        return redirect(url_for("rotas.tela_da_data"))
     # A tela repete este pedido (HEAD) para saber se o dia virou no relógio do
-    # terminal. Por isso ele não consulta o banco.
-    return render_template("tela.html"), {
-        "Content-Security-Policy": POLITICA_DE_CONTEUDO,
+    # terminal.
+    return render_template("tela.html"), CABECALHOS_DA_TELA | {
         "X-Hoje": agora().date().isoformat(),
     }
+
+
+def _data_confirmada():
+    """Consulta o banco só até a data ser confirmada nesta ligada do aparelho.
+
+    Serve só para escolher a tela: quem impede o registro confere sempre no banco.
+    """
+    boot_id = relogio.ler_boot_id()
+    if boot_id is None:
+        return False
+    if current_app.extensions.get("boot_confirmado") != boot_id:
+        try:
+            if not relogio.esta_confirmado(_caminho()):
+                return False
+        except (sqlite3.Error, OSError):
+            # A tela da data avisa da falha e tenta de novo sozinha.
+            return False
+        current_app.extensions["boot_confirmado"] = boot_id
+    return True
+
+
+@rotas.get("/relogio")
+def tela_da_data():
+    return render_template("relogio.html"), CABECALHOS_DA_TELA
+
+
+@rotas.get("/api/relogio")
+def ver_relogio():
+    return relogio.situacao(_caminho(), agora())
+
+
+@rotas.post("/api/relogio/confirmar")
+def confirmar_relogio():
+    _ler_corpo()
+    relogio.confirmar(_caminho(), agora())
+    return ver_relogio()
+
+
+@rotas.post("/api/relogio/ajustar")
+def ajustar_relogio():
+    nova = _ler_campo("nova", str)
+    confirmar_volta = (
+        "confirmar_volta" in _ler_corpo() and _ler_campo("confirmar_volta", bool)
+    )
+    comando = current_app.config["TERMINAL_AJUSTAR_RELOGIO"]
+    relogio.ajustar(_caminho(), nova, agora(), comando, confirmar_volta)
+    return ver_relogio()
 
 
 @rotas.get("/saude/")
@@ -63,6 +123,7 @@ def listar_alunos(turma_id):
 def mudar_registro():
     matricula = _ler_campo("matricula", str)
     vai_comer = _ler_campo("vai_comer", bool)
+    relogio.exigir_confirmado(_caminho())
     mudar = services.registrar if vai_comer else services.desfazer
     mudar(_caminho(), matricula, agora())
     return {"matricula": matricula, "registrado": vai_comer}
@@ -87,7 +148,7 @@ def guardar_escolha():
 
 @rotas.errorhandler(excecoes.ErroDeRegra)
 def responder_erro_de_regra(erro):
-    return {"erro": erro.mensagem}, SITUACOES[type(erro)]
+    return {"erro": erro.mensagem} | erro.detalhes, SITUACOES[type(erro)]
 
 
 @rotas.errorhandler(sqlite3.Error)
@@ -111,10 +172,16 @@ def _caminho():
     return current_app.config["TERMINAL_BANCO"]
 
 
-def _ler_campo(nome, tipo):
+def _ler_corpo():
     # silent: JSON quebrado ou corpo de outro tipo vira None, em vez de 415.
     corpo = request.get_json(silent=True)
-    valor = corpo.get(nome) if isinstance(corpo, dict) else None
+    if not isinstance(corpo, dict):
+        raise excecoes.PedidoInvalido
+    return corpo
+
+
+def _ler_campo(nome, tipo):
+    valor = _ler_corpo().get(nome)
     # Tipo exato, porque em Python True também é int.
     if type(valor) is not tipo:
         raise excecoes.PedidoInvalido

@@ -130,11 +130,13 @@ def situacoes(cliente, turma_id=1):
 
 @pytest.fixture
 def vazio(tmp_path):
-    """Banco preparado, sem nenhum dado."""
-    from refeitorio_terminal import banco
+    """Banco preparado e com a data confirmada (spec 018), sem nenhum dado."""
+    from refeitorio_terminal import banco, relogio
 
     caminho = tmp_path / "terminal.sqlite3"
     banco.preparar(str(caminho))
+    # Com o boot_id de verdade: vale também para o processo real do CA-04.
+    relogio.confirmar(str(caminho), MEIO_DIA)
     return caminho
 
 

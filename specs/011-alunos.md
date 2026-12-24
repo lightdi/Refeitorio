@@ -13,11 +13,18 @@ O perfil Alunos encontra um aluno, inclui quem chegou no meio do ano e corrige t
 
 - `/alunos/`: filtro por curso, turma e situação (padrão: ativos) e busca por nome ou matrícula, com 50 por página. Mostra o total de ativos e de turmas.
 - `/alunos/novo/` e `/alunos/<matricula>/`. Perfil Alunos e superusuário.
-- `cadastros.services`: `incluir_aluno(matricula, nome, turma)` e `alterar_aluno(aluno, nome, turma, ativo)`. Erro de regra: `RegraDeCadastro`.
-- A busca por nome não diferencia maiúsculas nem acentos: "jose" acha "José". Sem extensão nova no banco, o texto é comparado em Python ou por função do próprio PostgreSQL.
-- Matrícula: texto sem espaços, até 30 letras ou números. Não muda depois de criada.
+- `cadastros.services`: `incluir_aluno(*, matricula, nome, turma)` e `alterar_aluno(aluno, *, nome, turma, ativo)` devolvem o aluno. Erro de regra: `RegraDeCadastro`.
+- Os campos dos formulários têm os nomes dos parâmetros. `ativo` só aparece ao editar, e matrícula enviada ao editar é ignorada. Depois de salvar, volta a `/alunos/`.
+- Filtros por endereço: `?curso=<id>&turma=<id>&situacao=ativos|inativos|todos&busca=<texto>&pagina=<n>`. Valor inválido é ignorado, sem erro 500. A paginação mantém os filtros.
+- A busca por nome não diferencia maiúsculas nem acentos: "jose" acha "José". Sem extensão nova no banco, o texto é comparado em Python ou por função do próprio PostgreSQL. `%` e `_` são texto comum.
+- Matrícula: texto de até 30 letras ou números, sem acento, com a caixa mantida. Espaços nas pontas são limpos. Não muda depois de criada.
+- Matrícula que só difere em maiúsculas de outra já existente é repetida.
+- Nome e matrícula com caractere invisível ou de controle são recusados, como na planilha (spec 012).
+- O endereço aceita qualquer matrícula já existente. A que não existe dá 404.
 - Incluir matrícula que já existe é recusado, e a mensagem leva ao aluno existente, mesmo inativo.
 - Só turma ativa pode ser escolhida. Aluno nunca é apagado.
+- Aluno ativo exige turma ativa, seja incluído, reativado ou movido. O inativo pode ter o nome corrigido mesmo em turma inativa. Incluir, reativar e mover travam a turma, para ela não ser inativada no mesmo instante.
+- O menu ganha "Alunos" (perfil Alunos), e `/turmas/...` passa a destacar "Cursos e turmas".
 
 ## Critérios de aceite
 
@@ -32,7 +39,7 @@ O perfil Alunos encontra um aluno, inclui quem chegou no meio do ano e corrige t
 ## Arquivos
 
 - Criar: templates, testes
-- Alterar: `servidor/cadastros/services.py`, `servidor/cadastros/views.py`, `servidor/cadastros/urls.py`, `servidor/cadastros/forms.py`, menu em `servidor/templates/`
+- Alterar: `servidor/cadastros/services.py`, `servidor/cadastros/views.py`, `servidor/cadastros/urls.py`, `servidor/cadastros/forms.py`, `servidor/contas/menu.py`
 
 ## Fora deste spec
 

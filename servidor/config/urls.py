@@ -1,7 +1,8 @@
-from django.urls import path
+from django.urls import include, path
 
 from config.views import saude
 
 urlpatterns = [
     path("saude/", saude, name="saude"),
+    path("", include("contas.urls")),
 ]

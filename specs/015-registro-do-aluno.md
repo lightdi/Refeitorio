@@ -1,7 +1,7 @@
 # 015: registrar e desfazer
 
 - **Fase:** 2
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 014
 - **Pode ser paralelo com:** qualquer spec do servidor (007 a 013)
 

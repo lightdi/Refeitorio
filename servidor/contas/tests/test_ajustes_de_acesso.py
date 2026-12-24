@@ -2,7 +2,6 @@
 
 import pytest
 from django.contrib.auth.hashers import MD5PasswordHasher
-from django.db import IntegrityError, transaction
 from django.test import Client
 from pytest_django.asserts import assertContains
 
@@ -136,6 +135,16 @@ def test_contrato_inativacao_recusada_mantem_a_sessao(cliente, chefe):  # noqa: 
     assert cliente.get("/usuarios/").status_code == 200
 
 
+def test_contrato_inativar_e_reativar_nao_muda_a_data_de_cadastro(mudar_situacao):
+    usuario = pessoa(LOGIN, "Alunos")
+    cadastro = do_banco(usuario).date_joined
+
+    mudar_situacao(usuario, False)
+    assert do_banco(usuario).date_joined == cadastro
+    mudar_situacao(usuario, True)
+    assert do_banco(usuario).date_joined == cadastro
+
+
 # CA-02: a senha continua a mesma
 
 
@@ -225,31 +234,22 @@ def test_contrato_login_incomum_nao_da_erro_no_servidor(digitado):
     assert resposta.status_code in (200, 302)
 
 
-@pytest.mark.parametrize(
-    "digitado", ["Pessoa.Exemplo", "pessoa.exemplo", "PESSOA.exemplo"]
-)
-def test_contrato_logins_que_so_diferem_na_caixa_nao_dao_erro(digitado):
-    """O serviço recusa o par, mas o banco o aceita. Quem entra o spec não define."""
+def test_contrato_logins_que_so_diferem_na_caixa_entram_so_com_a_caixa_exata():
+    """O serviço recusa o par, mas ele pode surgir fora da tela."""
+    senhas = {LOGIN: "chave-ficticia-a", "pessoa.exemplo": "chave-ficticia-b"}
     donos = {}
-    try:
-        with transaction.atomic():
-            for login, senha in (
-                ("Pessoa.Exemplo", "chave-ficticia-a"),
-                ("pessoa.exemplo", "chave-ficticia-b"),
-            ):
-                usuario = pessoa(login, "Alunos")
-                usuario.set_password(senha)
-                usuario.save()
-                donos[senha] = str(usuario.pk)
-    except IntegrityError:
-        return  # O banco passou a impedir o par: não há o que conferir.
+    for login, senha in senhas.items():
+        usuario = pessoa(login, "Alunos")
+        usuario.set_password(senha)
+        usuario.save()
+        donos[login] = str(usuario.pk)
 
-    for senha, dono in donos.items():
-        navegador, resposta = entrar(digitado, senha)
-        assert resposta.status_code in (200, 302)
-        # Se alguém entrar, é a dona da senha.
-        assert navegador.session.get("_auth_user_id") in (None, dono)
-    confere_recusa(digitado, "senha-errada-9")
+    for login, senha in senhas.items():
+        navegador = confere_que_entrou(login, senha)
+        assert navegador.session["_auth_user_id"] == donos[login]
+        confere_recusa("PESSOA.EXEMPLO", senha)
+    confere_recusa(LOGIN, senhas["pessoa.exemplo"])
+    confere_recusa("pessoa.exemplo", senhas[LOGIN])
 
 
 # Tempo parecido: o mesmo número de cálculos de senha, sem medir relógio

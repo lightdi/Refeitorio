@@ -11,7 +11,7 @@ O perfil Alunos cadastra cursos e turmas, e o superusuário também cadastra ref
 
 ## Contrato
 
-- `/cursos/` mostra os cursos com as turmas e a quantidade de alunos ativos, e leva às telas de incluir e editar de cada um. Perfil Alunos e superusuário.
+- `/cursos/` mostra os cursos com as turmas e a quantidade de alunos ativos, por turma e por curso, e leva às telas de incluir e editar de cada um. Perfil Alunos e superusuário.
 - `/refeitorios/`: só o superusuário.
 - `cadastros.services`: `limpar_nome(texto)` tira espaços das pontas e junta os repetidos no meio; `salvar_refeitorio`, `salvar_curso` e `salvar_turma` criam ou alteram. Erro de regra: `cadastros.excecoes.RegraDeCadastro`, com mensagem para a tela.
 - Nome vazio, ou repetido depois da limpeza e sem diferenciar maiúsculas, é recusado com mensagem clara, sem erro 500.
@@ -20,7 +20,7 @@ O perfil Alunos cadastra cursos e turmas, e o superusuário também cadastra ref
 - Endereços: `/cursos/`, `/cursos/novo/`, `/cursos/<id>/`, `/turmas/nova/` (aceita `?curso=<id>`), `/turmas/<id>/`, `/refeitorios/`, `/refeitorios/novo/` e `/refeitorios/<id>/`. Id inexistente dá 404.
 - Os campos dos formulários têm os nomes dos campos do modelo. Depois de salvar, volta à lista: `/cursos/` para curso e turma, `/refeitorios/` para refeitório. Erro de regra volta 200, com a mensagem e o que a pessoa digitou.
 - `salvar_x(objeto=None, *, <campos do modelo>)` devolve o objeto gravado; sem objeto, cria. Inativar é salvar com o campo de situação do modelo (`ativo` ou `ativa`).
-- Turma nova ou reativada exige curso ativo. Nome maior que o campo é recusado, como os outros erros de regra.
+- Turma ativa só existe em curso ativo: vale para turma nova, reativada ou movida de curso. A inativa pode ficar em curso inativo. Nome maior que o campo é recusado, como os outros erros de regra.
 - O menu ganha "Cursos e turmas" (perfil Alunos) e "Refeitórios" (só o superusuário).
 
 ## Critérios de aceite

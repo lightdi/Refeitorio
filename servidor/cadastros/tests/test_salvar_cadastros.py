@@ -283,3 +283,22 @@ def test_contrato_turma_inativa_de_curso_inativo_pode_ser_renomeada():
     salvar("turma", turma, curso=curso, nome="Nome Novo", ordem=1, ativa=False)
 
     assert Turma.objects.get().nome == "Nome Novo"
+
+
+def test_contrato_turma_ativa_nao_vai_para_curso_inativo():
+    origem = Curso.objects.create(nome="Curso Exemplo")
+    destino = Curso.objects.create(nome="Curso Encerrado", ativo=False)
+    turma = Turma.objects.create(curso=origem, nome="1º ano", ordem=1)
+
+    recusa("turma", turma, curso=destino, nome="1º ano", ordem=1, ativa=True)
+
+    turma.refresh_from_db()
+    assert turma.curso == origem
+
+
+def test_contrato_turma_inativa_pode_ser_criada_em_curso_inativo():
+    curso = Curso.objects.create(nome="Curso Encerrado", ativo=False)
+
+    turma = salvar("turma", curso=curso, nome="1º ano", ordem=1, ativa=False)
+
+    assert Turma.objects.get() == turma

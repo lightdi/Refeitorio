@@ -1,7 +1,7 @@
 # 004: servidor em Docker
 
 - **Fase:** 0
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 002
 - **Pode ser paralelo com:** 005
 

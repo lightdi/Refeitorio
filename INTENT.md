@@ -99,7 +99,7 @@ Para implementar: o Flask não muda a hora sozinho. Ele chama um script próprio
 
 | Fase | Entrega | Como validar |
 |---|---|---|
-| 0. Base | Estrutura das duas aplicações, Docker Compose, testes, dados fictícios | Os dois projetos sobem e os testes passam |
+| 0. Base (concluída) | Estrutura das duas aplicações, Docker Compose, testes, dados fictícios | Os dois projetos sobem e os testes passam |
 | 1. Alunos | Usuários, cursos, turmas e importação com prévia | Importar uma planilha real do SUAP, fora do Git |
 | 2. Terminal | Tela do aluno gravando no SQLite, com dados fictícios | Rodar no TV Box de verdade, com mouse |
 | 3. Sincronização | API, rotina de envio e recebimento, cardápio e fotos | Teste sem rede e teste da tomada |
@@ -138,3 +138,14 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 17. **Respondida.** Cada terminal tem na configuração o endereço do servidor e o do backup, que pode estar habilitado ou não. Assim cada refeitório pode usar uma máquina própria ou a mesma. O serviço de backup fica para depois.
 18. **Fase 3.** Além da rotina de 5 minutos, enviar logo depois de cada registro, em segundo plano? Sugestão: sim.
 19. **Fase 2.** Com o banco corrompido ao ligar, o terminal não sobe. Sugestão: guardar o arquivo estragado à parte, criar um novo e recuperar os dados do servidor.
+20. **Fase 1.** Dá para incluir, trocar de turma e inativar um aluno à mão, além da planilha? Sugestão: sim.
+21. **Fase 1.** Um usuário pode ter os dois perfis, Cardápio e Alunos? Sugestão: sim.
+22. **Fase 1.** Quem esquece a senha faz o quê? Sugestão: o superusuário define uma provisória, trocada no primeiro acesso.
+23. **Fase 1.** Aluno do superior em mais de um período: fica uma turma só por aluno, e vale a última importada? Sugestão: sim, importando pelo período oficial.
+
+## Pendências técnicas
+
+- **Fase 1:** limpar espaços sobrando em nomes e matrículas, no cadastro e na importação. Hoje "Informática " é aceito como outro curso.
+- **Fase 1:** conferir se o Caddy serve os estáticos de verdade, quando entrar o Bootstrap.
+- **Antes da fase 5:** cookies seguros e HSTS.
+- **Antes da fase 5:** prazo curto de conexão com o banco. Com ele travado, `/saude/` demora cerca de 30 segundos e devolve 500 em vez de 503.

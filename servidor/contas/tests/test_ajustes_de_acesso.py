@@ -244,10 +244,12 @@ def test_contrato_logins_que_so_diferem_na_caixa_entram_so_com_a_caixa_exata():
         usuario.save()
         donos[login] = str(usuario.pk)
 
+    # Antes de qualquer entrada: cada uma grava `last_login` e muda a ordem do par.
+    for senha in senhas.values():
+        confere_recusa("PESSOA.EXEMPLO", senha)
     for login, senha in senhas.items():
         navegador = confere_que_entrou(login, senha)
         assert navegador.session["_auth_user_id"] == donos[login]
-        confere_recusa("PESSOA.EXEMPLO", senha)
     confere_recusa(LOGIN, senhas["pessoa.exemplo"])
     confere_recusa("pessoa.exemplo", senhas[LOGIN])
 

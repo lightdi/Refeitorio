@@ -88,7 +88,7 @@ Para implementar: o Flask não muda a hora sozinho. Ele chama um script próprio
 3. Puxar o TV Box da tomada logo depois do aviso "Registrado" não perde o registro.
 4. O TV Box liga e abre a tela do aluno sozinho, sem teclado.
 5. Importar a mesma planilha duas vezes não muda nada na segunda vez.
-6. Planilha com turma diferente da selecionada é recusada, com mensagem clara.
+6. A turma é a escolhida na tela. Se o modelo da planilha trouxer a turma e ela for diferente, a importação é recusada, com mensagem clara.
 7. Aluno que sai da turma some do terminal e continua no histórico.
 8. O perfil Cardápio não consegue importar alunos, e o perfil Alunos não consegue mudar cardápio, nem digitando o endereço direto.
 9. Os números dos relatórios batem com uma contagem manual feita sobre dados de teste.
@@ -132,5 +132,5 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 12. **Fase 2.** Ajustar a data para o futuro, por engano, trava o terminal: a data certa passa a ser anterior ao último registro. Falta um limite máximo.
 13. **Fase 3.** Com a data muito errada, o HTTPS falha e o terminal não consegue acertar a hora pelo servidor. Sugestão: usar NTP antes. A rede do campus libera a porta UDP 123?
 14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?
-15. **Fase 1.** O primeiro modelo de planilha não traz a turma, então o critério 6 não pode ser cumprido com ele. Sugestão: comparar com o banco. Se a maioria das matrículas já estiver ativa em outra turma, mostrar de qual turma elas são e exigir uma segunda confirmação.
+15. **Respondida.** O primeiro modelo não traz a turma: vale a escolhida na tela. Contra engano, bastam a prévia, que mostra quem vem de outra turma, e a segunda confirmação acima de 30% de inativos.
 16. **Fase 1.** Os modelos de planilha ficam no código, com teste, ou o superusuário cadastra pela tela? Sugestão: no código.

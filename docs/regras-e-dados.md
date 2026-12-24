@@ -33,7 +33,7 @@
 
 1. O usuário escolhe o modelo da planilha, o curso, a turma e o arquivo (`.xlsx` ou `.xls`).
 2. O sistema acha as colunas pelo cabeçalho do modelo escolhido, sem depender da posição, de acento ou de maiúsculas.
-3. Se a planilha trouxer a turma e ela for diferente da escolhida, a importação é recusada inteira.
+3. A turma é a escolhida na tela. Se o modelo trouxer a turma e ela for diferente da escolhida, a importação é recusada inteira.
 4. O sistema mostra a prévia: novos, atualizados, vindos de outra turma, reativados e os que ficarão inativos.
 5. Se mais de 30% da turma for ficar inativa, a prévia mostra um alerta e pede uma segunda confirmação.
 6. Ao confirmar, tudo é gravado numa transação só. Se der erro, nada muda.

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block titulo %}Página não encontrada{% endblock %}
+{% block conteudo %}
+<h1>Página não encontrada</h1>
+<p class="m-0">O endereço está errado ou a página não existe mais.</p>
+<div><a class="btn btn-primary" href="{% url 'painel' %}">Ir para o painel</a></div>
+{% endblock %}

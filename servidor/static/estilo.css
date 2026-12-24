@@ -1,0 +1,202 @@
+/* Medidas e cores de docs/administrativo/prototipo-fonte.html. */
+
+@font-face { font-family: "Open Sans"; font-weight: 400; font-display: swap; src: url("open-sans-5.3.1/open-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Open Sans"; font-weight: 600; font-display: swap; src: url("open-sans-5.3.1/open-sans-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Open Sans"; font-weight: 700; font-display: swap; src: url("open-sans-5.3.1/open-sans-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Open Sans"; font-weight: 800; font-display: swap; src: url("open-sans-5.3.1/open-sans-latin-800-normal.woff2") format("woff2"); }
+
+/* Variáveis do Bootstrap */
+
+:root {
+  --verde: #186B2E;
+  --verde-escuro: #125324;
+  --vermelho: #B3161B;
+  --texto-suave: #4B5A50;
+
+  --bs-primary: var(--verde);
+  --bs-primary-rgb: 24, 107, 46;
+  --bs-danger: var(--vermelho);
+  --bs-danger-rgb: 179, 22, 27;
+  --bs-body-font-family: "Open Sans", Arial, sans-serif;
+  --bs-body-line-height: 1.45;
+  --bs-body-color: #17211B;
+  --bs-body-color-rgb: 23, 33, 27;
+  --bs-body-bg: #F3F6F4;
+  --bs-body-bg-rgb: 243, 246, 244;
+  --bs-secondary-rgb: 75, 90, 80;
+  --bs-secondary-color: var(--texto-suave);
+  --bs-link-color-rgb: 24, 107, 46;
+  --bs-link-hover-color-rgb: 18, 83, 36;
+  --bs-border-color: #D3DED6;
+  --bs-border-radius: 8px;
+}
+
+.btn {
+  --bs-btn-padding-x: 18px;
+  --bs-btn-font-weight: 600;
+  --bs-btn-border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--verde);
+  --bs-btn-border-color: var(--verde);
+  --bs-btn-hover-bg: var(--verde-escuro);
+  --bs-btn-hover-border-color: var(--verde-escuro);
+  --bs-btn-active-bg: var(--verde-escuro);
+  --bs-btn-active-border-color: var(--verde-escuro);
+  --bs-btn-focus-shadow-rgb: 24, 107, 46;
+}
+
+/* O botão branco do protótipo. */
+.btn-secondary {
+  --bs-btn-color: #17211B;
+  --bs-btn-bg: #FFFFFF;
+  --bs-btn-border-color: #A9B5AD;
+  --bs-btn-hover-color: #17211B;
+  --bs-btn-hover-bg: #EEF3EF;
+  --bs-btn-hover-border-color: #87958C;
+  --bs-btn-active-color: #17211B;
+  --bs-btn-active-bg: #E4EAE6;
+  --bs-btn-active-border-color: #87958C;
+  --bs-btn-focus-shadow-rgb: 24, 107, 46;
+}
+
+.card {
+  --bs-card-spacer-x: 20px;
+  --bs-card-spacer-y: 20px;
+  --bs-card-bg: #FFFFFF;
+  --bs-card-border-color: #D3DED6;
+  --bs-card-border-radius: 10px;
+}
+
+.alert {
+  --bs-alert-padding-x: 18px;
+  --bs-alert-padding-y: 14px;
+  --bs-alert-margin-bottom: 0;
+  --bs-alert-border-radius: 10px;
+}
+
+.alert-success {
+  --bs-alert-color: #17211B;
+  --bs-alert-bg: #EAF5ED;
+  --bs-alert-border-color: var(--verde);
+}
+
+.alert-warning {
+  --bs-alert-color: #17211B;
+  --bs-alert-bg: #FFF6DC;
+  --bs-alert-border-color: #C99A2E;
+}
+
+.alert-danger {
+  --bs-alert-color: #17211B;
+  --bs-alert-bg: #FFF1F0;
+  --bs-alert-border-color: var(--vermelho);
+}
+
+.form-control {
+  min-height: 44px;
+  border-color: #87958C;
+  background-color: #FFFFFF;
+}
+
+.form-control:focus {
+  border-color: var(--verde);
+  background-color: #FFFFFF;
+  box-shadow: 0 0 0 .25rem rgba(24, 107, 46, .25);
+}
+
+.form-control[aria-invalid="true"] { border-color: var(--vermelho); }
+
+/* Textos */
+
+h1 { margin: 0; font-size: 28px; line-height: 1.25; font-weight: 800; }
+h2 { margin: 0; font-size: 19px; line-height: 1.3; font-weight: 700; }
+
+.nome { overflow-wrap: anywhere; }
+
+/* Cabeçalho, menu e conteúdo */
+
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 10px 24px;
+  background: var(--verde);
+  color: #FFFFFF;
+}
+
+.cabecalho img { border-radius: 5px; object-fit: cover; }
+.cabecalho-titulo { flex: 1 1 220px; font-size: 14px; }
+.cabecalho-titulo strong { display: block; font-size: 20px; line-height: 1.25; font-weight: 800; }
+.cabecalho-perfil { font-size: 15px; }
+
+/* Perfil e Sair juntos na segunda linha; 52px são a logo e o espaço dela. */
+@media (max-width: 575px) {
+  .cabecalho-titulo { flex-basis: calc(100% - 52px); }
+  .cabecalho-perfil { flex: 1; }
+}
+
+.cabecalho .btn {
+  --bs-btn-padding-x: 14px;
+  --bs-btn-color: #FFFFFF;
+  --bs-btn-border-color: #FFFFFF;
+  --bs-btn-hover-color: var(--verde);
+  --bs-btn-hover-bg: #FFFFFF;
+  --bs-btn-hover-border-color: #FFFFFF;
+  --bs-btn-active-color: var(--verde);
+  --bs-btn-active-bg: #FFFFFF;
+  --bs-btn-focus-shadow-rgb: 255, 255, 255;
+}
+
+/* Sem espaço para os dois lado a lado, o menu sobe para cima do conteúdo. */
+.pagina { display: flex; flex-wrap: wrap; align-items: flex-start; }
+
+.menu {
+  display: flex;
+  flex: 1 1 200px;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 20px 12px;
+}
+
+.menu a {
+  display: flex;
+  flex: 1 1 150px;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: #17211B;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.menu a:hover { background: #E4EAE6; }
+.menu a[aria-current] { background: #CFE6D5; color: #0F4A1F; }
+.menu a:focus-visible { outline: 3px solid var(--verde); }
+
+.conteudo {
+  display: flex;
+  flex: 999 1 560px;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding: 24px 24px 40px;
+}
+
+/* Telas sem menu: entrar, senha provisória e erros. */
+.conteudo-central { flex: 0 1 460px; margin: 0 auto; }
+
+/* Formulários */
+
+.formulario { display: flex; flex-direction: column; gap: 16px; max-width: 460px; }
+.formulario .form-label { margin-bottom: 4px; font-size: 14px; font-weight: 600; color: #3F4B44; }
+.formulario .form-text ul { margin: 0; padding-left: 18px; }
+.formulario .errorlist { margin: 4px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 600; color: var(--vermelho); }

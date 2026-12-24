@@ -147,6 +147,8 @@ def _problema_da_matricula(matricula):
         return "matrícula vazia"
     if matricula is NAO_E_TEXTO:
         return "matrícula em célula que não é de texto, pode ter perdido zeros"
+    if not matricula.isprintable():
+        return "matrícula com caractere invisível"
     if " " in matricula:
         return "matrícula com espaço no meio"
     if len(matricula) > MAXIMO_DA_MATRICULA:
@@ -159,6 +161,8 @@ def _problema_do_nome(nome):
         return "nome vazio"
     if nome is NAO_E_TEXTO:
         return "nome em célula que não é de texto"
+    if not nome.isprintable():
+        return "nome com caractere invisível"
     return None
 
 

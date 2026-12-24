@@ -113,6 +113,54 @@ def estragar_contagem_de_paginas_livres(caminho):
         assert conexao.execute("PRAGMA quick_check").fetchone()[0] != "ok"
 
 
+def estragar_texto_do_esquema(caminho):
+    """O SQLite cita o texto na mensagem de erro, que deixa de ser UTF-8."""
+    conteudo = bytearray(caminho.read_bytes())
+    inicio = conteudo.index(b"CREATE TABLE registro") + 6
+    conteudo[inicio : inicio + 20] = b"\xa5" * 20
+    caminho.write_bytes(conteudo)
+
+
+def trocar_formato_do_esquema(formato):
+    """O byte 47 é o formato do esquema, e o SQLite só conhece de 1 a 4."""
+
+    def estragar(caminho):
+        conteudo = bytearray(caminho.read_bytes())
+        conteudo[47] = formato
+        caminho.write_bytes(conteudo)
+
+    return estragar
+
+
+def inteiro_do_sqlite(numero):
+    """Inteiro de tamanho variável do formato: 7 bits por byte."""
+    partes = [numero & 0x7F]
+    while numero := numero >> 7:
+        partes.insert(0, numero & 0x7F | 0x80)
+    return bytes(partes)
+
+
+def declarar_texto_grande_demais(caminho):
+    """A linha da tabela aluno, no esquema, passa a dizer que o SQL tem 1,5 GB.
+
+    O limite do SQLite é 1 GB: ele responde "string or blob too big" (código 18).
+    """
+    conteudo = bytearray(caminho.read_bytes())
+    # Antes do texto há 10 bytes: tamanho da linha (2), rowid (1), tamanho do
+    # cabeçalho (1) e os tipos das cinco colunas (6).
+    inicio = conteudo.index(b"tablealunoaluno") - 10
+    texto = 1_500_000_000
+    tipos = b"\x17\x17\x17\x01" + inteiro_do_sqlite(texto * 2 + 13)
+    cabecalho = bytes([len(tipos) + 1]) + tipos
+    # As outras colunas somam 16 bytes. Se a conta não fechar, o SQLite já
+    # responde que o banco está corrompido, e o caso testado seria outro.
+    linha = (
+        inteiro_do_sqlite(len(cabecalho) + 16 + texto) + b"\x05" + cabecalho
+    )
+    conteudo[inicio : inicio + len(linha)] = linha
+    caminho.write_bytes(conteudo)
+
+
 def consultar(caminho, sql):
     from refeitorio_terminal import banco
 
@@ -367,6 +415,45 @@ def test_ca03_nome_que_ja_existe_ganha_numero_e_nao_e_sobrescrito(tmp_path, sufi
     assert auxiliar(novos[0], "-wal").read_bytes() == wal
 
 
+@pytest.mark.parametrize("falha", [1, 2, 3])
+def test_ca03_renomeacao_que_falha_no_meio_deixa_o_banco_no_lugar(
+    tmp_path, monkeypatch, falha
+):
+    # São três arquivos. Se o banco saísse antes dos auxiliares, a próxima ligada
+    # criaria um novo ao lado do -wal antigo.
+    caminho = tmp_path / "terminal.sqlite3"
+    criar_banco_com_wal(caminho)
+    estragar_paginas(caminho)
+    estragado = caminho.read_bytes()
+    wal = auxiliar(caminho, "-wal").read_bytes()
+    chamadas = []
+
+    def falhar_na_vez(original):
+        def renomear(*argumentos, **opcoes):
+            chamadas.append(argumentos)
+            if len(chamadas) == falha:
+                raise OSError(5, "Input/output error")
+            return original(*argumentos, **opcoes)
+
+        return renomear
+
+    with monkeypatch.context() as troca:
+        for funcao in ("rename", "replace"):
+            troca.setattr(os, funcao, falhar_na_vez(getattr(os, funcao)))
+        with pytest.raises(OSError):
+            ligar(caminho)
+
+    assert caminho.is_file()
+    assert caminho.read_bytes() == estragado
+    assert bancos_guardados(caminho) == []
+
+    # Na próxima ligada a corrupção é vista de novo e nada se perdeu.
+    ligar(caminho)
+    assert unico_guardado(caminho).read_bytes() == estragado
+    assert wal in [a.read_bytes() for a in arquivos_corrompidos(caminho)]
+    conferir_banco_novo(caminho)
+
+
 # --- CA-04: não é corrupção ----------------------------------------------
 
 SEGURA_O_BANCO = """
@@ -508,6 +595,60 @@ def test_ca04_disco_sem_espaco_nao_renomeia_o_banco(tmp_path):
     assert alunos(caminho) == ALUNOS
 
 
+@pytest.mark.parametrize(
+    ("codigo", "mensagem"),
+    [
+        (sqlite3.SQLITE_BUSY, "database is locked"),
+        (sqlite3.SQLITE_FULL, "database or disk is full"),
+        (sqlite3.SQLITE_PERM, "access permission denied"),
+        (sqlite3.SQLITE_READONLY, "attempt to write a readonly database"),
+        (sqlite3.SQLITE_CANTOPEN, "unable to open database file"),
+        (sqlite3.SQLITE_IOERR, "disk I/O error"),
+        (sqlite3.SQLITE_IOERR_READ, "disk I/O error"),
+        # Mesmo código do formato não suportado, mas não está na lista fechada.
+        (sqlite3.SQLITE_ERROR, "SQL logic error"),
+    ],
+)
+def test_ca04_erro_fora_da_lista_na_conferencia_sobe_sem_renomear(
+    tmp_path, monkeypatch, codigo, mensagem
+):
+    # Simulado na borda do sqlite3: disco com defeito não se provoca num teste.
+    caminho = tmp_path / "terminal.sqlite3"
+    criar_banco(caminho)
+    antes = caminho.read_bytes()
+    erro = sqlite3.OperationalError(mensagem)
+    erro.sqlite_errorcode = codigo
+
+    class CursorComErro(sqlite3.Cursor):
+        def execute(self, sql, *argumentos):
+            if "quick_check" in sql:
+                raise erro
+            return super().execute(sql, *argumentos)
+
+    class ConexaoComErro(sqlite3.Connection):
+        def cursor(self, fabrica=CursorComErro):
+            return super().cursor(fabrica)
+
+        def execute(self, sql, *argumentos):
+            return self.cursor().execute(sql, *argumentos)
+
+    conectar = sqlite3.connect
+
+    def conectar_com_erro(*argumentos, **opcoes):
+        return conectar(*argumentos, **{**opcoes, "factory": ConexaoComErro})
+
+    with monkeypatch.context() as troca:
+        troca.setattr(sqlite3, "connect", conectar_com_erro)
+        with pytest.raises(sqlite3.OperationalError) as subiu:
+            ligar(caminho)
+
+    assert subiu.value is erro
+    assert arquivos_corrompidos(caminho) == []
+    assert caminho.read_bytes() == antes
+    ligar(caminho)
+    assert alunos(caminho) == ALUNOS
+
+
 # --- CA-05: registro no -wal ---------------------------------------------
 
 
@@ -553,6 +694,95 @@ def test_ca05_wal_estragado_sozinho_nao_perde_o_banco_bom(tmp_path, inicio_bom):
     with closing(banco.conectar(str(caminho))) as conexao:
         registrar(conexao, "FICT9003")
     assert registrados(caminho) == ["FICT9003"]
+
+
+# --- Escrita interrompida no -journal --------------------------------------
+
+
+def criar_banco_com_journal(caminho):
+    """Banco como fica se a energia cai no meio de uma escrita sem WAL."""
+    origem = caminho.parent / "origem"
+    origem.mkdir()
+    ligado = origem / "ligado.sqlite3"
+    criar_banco(ligado)
+    with closing(sqlite3.connect(ligado)) as conexao:
+        assert conexao.execute("PRAGMA journal_mode = DELETE").fetchone() == (
+            "delete",
+        )
+        # Com o cache mínimo, as páginas vão para o banco antes do commit.
+        conexao.execute("PRAGMA cache_size = 1")
+        conexao.execute("UPDATE aluno SET nome = 'Escrita Interrompida'")
+        for sufixo in ("", "-journal"):
+            shutil.copyfile(auxiliar(ligado, sufixo), auxiliar(caminho, sufixo))
+        conexao.rollback()
+    shutil.rmtree(origem)
+    assert b"Escrita Interrompida" in caminho.read_bytes()
+    assert auxiliar(caminho, "-journal").stat().st_size > 0
+
+
+def test_ca01_escrita_interrompida_no_journal_e_desfeita(tmp_path, caplog):
+    caminho = tmp_path / "terminal.sqlite3"
+    criar_banco_com_journal(caminho)
+
+    ligar(caminho)
+
+    assert alunos(caminho) == ALUNOS
+    assert not auxiliar(caminho, "-journal").exists()
+    assert arquivos_corrompidos(caminho) == []
+    assert erros(caplog) == []
+
+
+def test_ca04_disco_sem_espaco_ao_desfazer_o_journal_nao_renomeia(tmp_path):
+    caminho = tmp_path / "terminal.sqlite3"
+    criar_banco_com_journal(caminho)
+    antes = caminho.read_bytes()
+    journal = auxiliar(caminho, "-journal").read_bytes()
+
+    limite, maximo = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (0, maximo))
+    try:
+        with pytest.raises((OSError, sqlite3.OperationalError)):
+            ligar(caminho)
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (limite, maximo))
+
+    assert arquivos_corrompidos(caminho) == []
+    assert caminho.read_bytes() == antes
+    assert auxiliar(caminho, "-journal").read_bytes() == journal
+    ligar(caminho)
+    assert alunos(caminho) == ALUNOS
+
+
+# --- CA-06: esquema estragado --------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "estragar",
+    [
+        pytest.param(estragar_texto_do_esquema, id="texto_que_nao_e_utf8"),
+        pytest.param(trocar_formato_do_esquema(5), id="formato_5"),
+        pytest.param(trocar_formato_do_esquema(127), id="formato_127"),
+        pytest.param(trocar_formato_do_esquema(255), id="formato_255"),
+        pytest.param(declarar_texto_grande_demais, id="texto_grande_demais"),
+    ],
+)
+def test_ca06_esquema_estragado_e_guardado_igual_e_a_segunda_ligada_funciona(
+    tmp_path, estragar
+):
+    caminho = tmp_path / "terminal.sqlite3"
+    criar_banco(caminho)
+    estragar(caminho)
+    estragado = caminho.read_bytes()
+
+    ligar(caminho)
+
+    assert unico_guardado(caminho).read_bytes() == estragado
+    conferir_banco_novo(caminho)
+
+    ligar(caminho)
+
+    assert registrados(caminho) == ["FICT9002"]
+    assert unico_guardado(caminho).read_bytes() == estragado
 
 
 # --- Log -----------------------------------------------------------------

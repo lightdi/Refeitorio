@@ -3,7 +3,7 @@
 Sistema que registra quem almoça nos dois refeitórios do campus, Sede e São Gonçalo, a 17 km um do outro. São duas aplicações:
 
 - **`servidor/`**: Django + PostgreSQL, em contêiner numa VPS. Área administrativa, API de sincronização e relatórios.
-- **`terminal/`**: Flask + SQLite, num TV Box com Armbian, um por refeitório. Só a tela do aluno, em modo quiosque.
+- **`terminal/`**: Flask + SQLite, direto no Armbian do TV Box, sem Docker, um por refeitório. Só a tela do aluno, em modo quiosque.
 
 Leia antes de codar:
 
@@ -16,11 +16,14 @@ Leia antes de codar:
 
 | Parte | Escolha |
 |---|---|
-| Servidor | Python 3.12+, Django 5.2 LTS, PostgreSQL, Gunicorn, Docker Compose |
+| Servidor | Python 3.12+, Django 5.2 LTS, PostgreSQL 17 com `psycopg`, Gunicorn, Caddy, Docker Compose |
+| Fotos | Pillow, só no servidor |
 | Interface administrativa | Templates do Django + Bootstrap 5, sem etapa de build |
 | Gráficos | Apache ECharts, só no servidor |
 | Planilhas | openpyxl para `.xlsx`, xlrd para `.xls` |
-| Terminal | Flask, SQLite, HTML, CSS e JavaScript puros |
+| Terminal | Python 3.11+, Flask servido por `waitress`, SQLite, HTML, CSS e JavaScript puros |
+
+O terminal não usa Docker. Roda num ambiente virtual do Python, como serviço do systemd. Nunca use o servidor embutido do Flask (`flask run`) no TV Box, só no desenvolvimento.
 
 Não acrescente React, Vue, Tailwind, Node, Celery ou Redis. Se achar que precisa de uma dependência nova, explique o motivo e pergunte antes.
 
@@ -65,9 +68,10 @@ O caminho é sempre: **intent, dúvidas, specs, testes, código**. O passo a pas
 1. Questione o `INTENT.md` e resolva as dúvidas com o responsável antes de escrever spec.
 2. Escreva os specs só da fase atual, pequenos e desacoplados, e espere o ok.
 3. Para cada spec aprovado, chame o agente `testador` e só depois o `codificador`.
-4. Confira você mesmo o resultado dos dois antes de juntar ao `main`.
+4. Confira você mesmo o resultado dos dois antes de juntar ao `development`.
 5. Use paralelo só entre specs independentes.
 
+- O trabalho acontece no `development`, com um branch `spec/NNN` por funcionalidade. O `main` só recebe uma fase inteira, depois do ok do responsável.
 - Siga as fases do `INTENT.md`, uma por vez. Mostre funcionando antes de passar para a próxima.
 - Se uma regra mudar, atualize o documento no mesmo commit.
 - Só diga que algo funciona depois de rodar. Se não testou no TV Box, diga isso.

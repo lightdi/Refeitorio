@@ -102,6 +102,12 @@ Resposta:
 
 Veja "Data e hora ao ligar", no `INTENT.md`.
 
+## Execução do terminal
+
+- Sem Docker. A aplicação roda direto no Armbian, num ambiente virtual do Python, com o `waitress` servindo o Flask.
+- Motivos: poupa a memória e o disco que o Docker ocuparia, e facilita o acesso ao `timedatectl` e ao systemd, que o acerto do relógio usa.
+- Custo: a versão do Python é a do Armbian, e cada TV Box precisa ser instalado e atualizado por script. Fixe as versões das dependências.
+
 ## Quiosque
 
 - Serviços do systemd para o Flask e para a rotina de sincronização, com reinício automático.
@@ -133,6 +139,6 @@ Todos têm filtro de período, refeição, refeitório, curso e turma, gráfico,
 
 ## Publicação
 
-- Docker Compose com Django, PostgreSQL e um proxy com HTTPS automático.
+- Docker Compose com Django, PostgreSQL e Caddy, que faz o HTTPS automático e serve os arquivos estáticos. Só o servidor usa Docker.
 - Backup diário do PostgreSQL, copiado para fora da VPS. Teste a restauração antes do piloto.
 - O superusuário é criado na instalação, por comando, sem senha padrão no código.

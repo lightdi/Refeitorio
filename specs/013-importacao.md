@@ -1,7 +1,7 @@
 # 013: prévia e confirmação da importação
 
 - **Fase:** 1
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 011 e 012
 - **Pode ser paralelo com:** nenhum
 

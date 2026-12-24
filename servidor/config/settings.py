@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -10,11 +12,18 @@ def _lista(nome, padrao=""):
 
 DEBUG = os.environ.get("DEPURAR", "0") == "1"
 SECRET_KEY = os.environ.get("CHAVE_SECRETA", "")
-if DEBUG and not SECRET_KEY:
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("Defina CHAVE_SECRETA no ambiente quando DEPURAR=0.")
     SECRET_KEY = "insegura-so-para-desenvolvimento"
 
-ALLOWED_HOSTS = _lista("HOSTS_PERMITIDOS", "localhost,127.0.0.1")
+# `localhost` vale sempre: é o nome usado pelas verificações de saúde.
+ALLOWED_HOSTS = [*_lista("HOSTS_PERMITIDOS", "127.0.0.1"), "localhost"]
 CSRF_TRUSTED_ORIGINS = _lista("ORIGENS_CONFIAVEIS")
+
+# Só o Compose liga: lá o Caddy sobrescreve o cabeçalho que vier de fora.
+if os.environ.get("ATRAS_DO_PROXY", "0") == "1":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 INSTALLED_APPS = [
     "django.contrib.auth",

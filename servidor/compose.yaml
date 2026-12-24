@@ -1,0 +1,71 @@
+name: refeitorio
+
+services:
+  banco:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${BANCO_NOME:-refeitorio}
+      POSTGRES_USER: ${BANCO_USUARIO:-refeitorio}
+      POSTGRES_PASSWORD: ${BANCO_SENHA:?defina BANCO_SENHA no .env}
+      # Com a localidade C, "INFORMÁTICA" e "Informática" seriam nomes diferentes.
+      POSTGRES_INITDB_ARGS: --locale=en_US.utf8 --encoding=UTF8
+    volumes:
+      - dados_banco:/var/lib/postgresql/data
+    healthcheck:
+      # Por TCP: na criação do banco, o servidor provisório só atende pelo socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 1s
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      banco:
+        condition: service_healthy
+    environment:
+      CHAVE_SECRETA: ${CHAVE_SECRETA:?defina CHAVE_SECRETA no .env}
+      DEPURAR: ${DEPURAR:-0}
+      HOSTS_PERMITIDOS: ${HOSTS_PERMITIDOS:-localhost,127.0.0.1}
+      ORIGENS_CONFIAVEIS: ${ORIGENS_CONFIAVEIS:-}
+      ATRAS_DO_PROXY: "1"
+      BANCO_NOME: ${BANCO_NOME:-refeitorio}
+      BANCO_USUARIO: ${BANCO_USUARIO:-refeitorio}
+      BANCO_SENHA: ${BANCO_SENHA:?defina BANCO_SENHA no .env}
+      BANCO_HOST: banco
+      BANCO_PORTA: "5432"
+    volumes:
+      - estaticos:/app/staticfiles
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/saude/', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      ENDERECO_SITE: ${ENDERECO_SITE:-:80}
+    ports:
+      - "${PORTA_HTTP:-80}:80"
+      - "${PORTA_HTTPS:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - estaticos:/srv/estaticos:ro
+      # Certificados do HTTPS.
+      - dados_caddy:/data
+
+volumes:
+  dados_banco:
+  estaticos:
+  dados_caddy:

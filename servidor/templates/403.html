@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block titulo %}Acesso não permitido{% endblock %}
+{% block conteudo %}
+<h1>Acesso não permitido</h1>
+<p class="m-0">O seu perfil não pode abrir esta página. Se precisar dela, procure quem administra o sistema.</p>
+<div><a class="btn btn-primary" href="{% url 'painel' %}">Ir para o painel</a></div>
+{% endblock %}

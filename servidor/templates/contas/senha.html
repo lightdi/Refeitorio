@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Trocar a senha{% endblock %}
+{% block conteudo %}
+<h1>Trocar a senha</h1>
+{% if user.deve_trocar_senha %}
+<div class="alert alert-warning"><strong>Sua senha é provisória.</strong> Crie uma senha só sua para continuar.</div>
+{% endif %}
+<div class="card"><div class="card-body">
+  <form method="post" class="formulario">
+    {% csrf_token %}
+    {% include "campo.html" with campo=form.senha_atual %}
+    {% include "campo.html" with campo=form.senha_nova %}
+    {% include "campo.html" with campo=form.senha_nova2 %}
+    <button class="btn btn-primary">Trocar a senha</button>
+  </form>
+</div></div>
+{% endblock %}

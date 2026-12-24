@@ -1,0 +1,7 @@
+{# Uso: {% include "campo.html" with campo=form.nome %} #}
+<div>
+  <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+  {{ campo }}
+  {{ campo.errors }}
+  {% if campo.help_text %}<div class="form-text" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</div>{% endif %}
+</div>

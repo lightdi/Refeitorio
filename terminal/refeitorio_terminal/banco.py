@@ -1,6 +1,17 @@
+import logging
+import os
 import sqlite3
 from contextlib import closing
+from datetime import datetime
+from itertools import count
 from pathlib import Path
+from zoneinfo import ZoneInfo
+
+FUSO = ZoneInfo("America/Fortaleza")
+# O banco fica por último: é a ordem em que `_guardar` renomeia.
+SUFIXOS = ("-wal", "-shm", "")
+
+log = logging.getLogger(__name__)
 
 ESTRUTURA = (
     """CREATE TABLE IF NOT EXISTS configuracao (
@@ -71,3 +82,54 @@ def preparar(caminho):
         conexao.execute("BEGIN")
         for comando in ESTRUTURA:
             conexao.execute(comando)
+
+
+def abrir_ou_recuperar(caminho):
+    """Prepara o banco. Se estiver corrompido, guarda o arquivo e cria um novo."""
+    if os.path.exists(caminho) and _corrompido(caminho):
+        guardado = _guardar(caminho)
+        log.error(
+            "Banco corrompido, guardado como %s. O terminal segue com um banco novo.",
+            os.path.basename(guardado),
+        )
+    preparar(caminho)
+
+
+def _corrompido(caminho):
+    """Só corrupção devolve True. Os outros erros sobem para quem chamou."""
+    # Só leitura: ao fechar, uma conexão comum juntaria o -wal ao banco estragado.
+    # Com -journal, uma escrita parou no meio, e só com "rw" o SQLite a desfaz.
+    modo = "rw" if os.path.exists(f"{caminho}-journal") else "ro"
+    endereco = f"{Path(caminho).absolute().as_uri()}?mode={modo}"
+    with closing(sqlite3.connect(endereco, uri=True)) as conexao:
+        # O resultado pode citar texto estragado, que não é UTF-8.
+        conexao.text_factory = bytes
+        try:
+            return conexao.execute("PRAGMA quick_check(1)").fetchone()[0] != b"ok"
+        except sqlite3.DatabaseError as erro:
+            # O byte baixo é o código principal: SQLITE_CORRUPT tem variações.
+            codigo = getattr(erro, "sqlite_errorcode", 0) & 0xFF
+            if codigo in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+                return True
+            raise
+
+
+def _guardar(caminho):
+    """Renomeia o banco e os auxiliares, sem sobrescrever. Devolve o novo caminho."""
+    guardado = _nome_livre(
+        f"{caminho}.corrompido-{datetime.now(FUSO):%Y%m%d-%H%M%S}"
+    )
+    # O banco vai por último: se a energia cair no meio, ele ainda está no lugar
+    # e a corrupção é detectada de novo na próxima ligada.
+    for sufixo in SUFIXOS:
+        if os.path.exists(f"{caminho}{sufixo}"):
+            os.rename(f"{caminho}{sufixo}", f"{guardado}{sufixo}")
+    return guardado
+
+
+def _nome_livre(base):
+    nome = base
+    for numero in count(2):
+        if not any(os.path.lexists(f"{nome}{sufixo}") for sufixo in SUFIXOS):
+            return nome
+        nome = f"{base}-{numero}"

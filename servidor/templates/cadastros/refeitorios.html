@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Refeitórios{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <h1>Refeitórios</h1>
+  <a class="btn btn-primary" href="{% url 'refeitorio_novo' %}">Novo refeitório</a>
+</div>
+{% if refeitorios %}
+<div class="card overflow-hidden">
+  <table class="table table-borderless align-middle m-0" style="--bs-table-bg: transparent">
+    <thead><tr class="bg-body border-bottom"><th class="p-3">Refeitório</th><th></th></tr></thead>
+    <tbody>
+      {% for refeitorio in refeitorios %}
+      <tr {% if not forloop.last %}class="border-bottom"{% endif %}>
+        <td class="px-3 fw-semibold nome">{{ refeitorio.nome }}{% if not refeitorio.ativo %} <span class="badge text-bg-secondary">Inativo</span>{% endif %}</td>
+        <td class="px-3 py-2 text-end"><a class="btn btn-secondary" href="{% url 'refeitorio' refeitorio.pk %}" aria-label="Editar refeitório {{ refeitorio.nome }}">Editar</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card"><div class="card-body">Nenhum refeitório cadastrado.</div></div>
+{% endif %}
+{% endblock %}

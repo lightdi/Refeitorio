@@ -2,7 +2,7 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 
 from . import banco, excecoes, services
@@ -16,9 +16,26 @@ SITUACOES = {
     excecoes.SemRegistroHoje: 409,
 }
 
+# A tela só carrega e só chama o próprio terminal.
+POLITICA_DE_CONTEUDO = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+    "frame-ancestors 'none'"
+)
+
 
 def agora():
     return datetime.now(services.FORTALEZA)
+
+
+@rotas.get("/")
+def tela_do_aluno():
+    # A tela repete este pedido (HEAD) para saber se o dia virou no relógio do
+    # terminal. Por isso ele não consulta o banco.
+    return render_template("tela.html"), {
+        "Content-Security-Policy": POLITICA_DE_CONTEUDO,
+        "X-Hoje": agora().date().isoformat(),
+    }
 
 
 @rotas.get("/saude/")

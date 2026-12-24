@@ -1,5 +1,8 @@
-from django.db import transaction
+from django.db import IntegrityError, OperationalError, transaction
+from django.db.models import Count, Prefetch, Q
+from psycopg.errors import DeadlockDetected, UniqueViolation
 
+from cadastros.excecoes import RegraDeCadastro
 from cadastros.models import Aluno, Curso, Refeitorio, Turma
 
 # Dados fictícios: cursos, turmas e sobrenomes do protótipo em docs/tela-aluno/.
@@ -64,3 +67,95 @@ def _alunos_ficticios(numero_turma, turma):
             nome=f"{tratamento} Exemplo {sobrenome}",
             turma=turma,
         )
+
+
+def limpar_nome(texto):
+    """Tira os espaços das pontas e junta os repetidos no meio."""
+    return " ".join(texto.split())
+
+
+def cursos_com_turmas():
+    """Cada curso traz `turmas`, na ordem definida. `alunos_ativos` vem nos dois."""
+    turmas = Turma.objects.annotate(
+        alunos_ativos=Count("aluno", filter=Q(aluno__ativo=True))
+    ).order_by("ordem", "nome")
+    return (
+        Curso.objects.annotate(
+            alunos_ativos=Count("turma__aluno", filter=Q(turma__aluno__ativo=True))
+        )
+        .order_by("nome")
+        .prefetch_related(Prefetch("turma_set", queryset=turmas, to_attr="turmas"))
+    )
+
+
+# Os três `salvar_` leem o objeto de novo, com a linha travada, e gravam essa cópia:
+# numa recusa, o objeto de quem chamou fica como estava.
+
+
+@transaction.atomic
+def salvar_refeitorio(objeto=None, *, nome, ativo):
+    refeitorio = _travar(objeto) if objeto else Refeitorio()
+    refeitorio.ativo = ativo
+    return _gravar(refeitorio, nome, "Já existe um refeitório com esse nome.")
+
+
+@transaction.atomic
+def salvar_curso(objeto=None, *, nome, ativo):
+    curso = _travar(objeto) if objeto else Curso()
+    if objeto and curso.ativo and not ativo:
+        # `salvar_turma` trava o curso: nenhuma turma fica ativa depois da contagem.
+        restam = curso.turma_set.filter(ativa=True).count()
+        if restam:
+            turmas = "1 turma ativa" if restam == 1 else f"{restam} turmas ativas"
+            raise RegraDeCadastro(
+                f"O curso ainda tem {turmas} e não pode ser inativado."
+            )
+    curso.ativo = ativo
+    return _gravar(curso, nome, "Já existe um curso com esse nome.")
+
+
+@transaction.atomic
+def salvar_turma(objeto=None, *, curso, nome, ordem, ativa):
+    # Sempre o curso antes da turma, para dois salvamentos não se travarem.
+    curso = _travar(curso)
+    turma = _travar(objeto) if objeto else Turma()
+    if ativa and not curso.ativo:
+        raise RegraDeCadastro(
+            "O curso está inativo. Reative o curso ou deixe a turma inativa."
+        )
+    if objeto and turma.ativa and not ativa:
+        restam = turma.aluno_set.filter(ativo=True).count()
+        if restam:
+            alunos = "1 aluno ativo" if restam == 1 else f"{restam} alunos ativos"
+            raise RegraDeCadastro(
+                f"A turma ainda tem {alunos} e não pode ser inativada."
+            )
+    turma.curso = curso
+    turma.ordem = ordem
+    turma.ativa = ativa
+    return _gravar(turma, nome, "Já existe uma turma com esse nome neste curso.")
+
+
+def _travar(objeto):
+    # `no_key`: a chave estrangeira de outra gravação só é conferida no commit dela, e
+    # a trava comum a faria esperar por esta, que pode estar esperando por ela.
+    return type(objeto).objects.select_for_update(no_key=True).get(pk=objeto.pk)
+
+
+def _gravar(objeto, nome, mensagem_repetido):
+    objeto.nome = limpar_nome(nome)
+    if not objeto.nome:
+        raise RegraDeCadastro("Informe o nome.")
+    limite = objeto._meta.get_field("nome").max_length
+    if len(objeto.nome) > limite:
+        raise RegraDeCadastro(f"O nome pode ter no máximo {limite} caracteres.")
+    try:
+        with transaction.atomic():
+            objeto.save()
+    except (IntegrityError, OperationalError) as erro:
+        # Quem decide é o banco: consultar antes não pega dois salvamentos ao mesmo tempo.
+        # O impasse acontece quando duas pessoas trocam nomes entre si.
+        if isinstance(erro.__cause__, (UniqueViolation, DeadlockDetected)):
+            raise RegraDeCadastro(mensagem_repetido) from erro
+        raise
+    return objeto

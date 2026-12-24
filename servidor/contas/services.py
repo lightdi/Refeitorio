@@ -4,6 +4,7 @@ import string
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection, transaction
+from django.utils import timezone
 
 from contas.excecoes import RegraDeUsuario
 
@@ -34,6 +35,21 @@ def _grupos_exigidos(perfis, superusuario):
     if not grupos and not superusuario:
         raise RegraDeUsuario("Escolha ao menos um perfil ou marque Superusuário.")
     return grupos
+
+
+def login_gravado(digitado):
+    """O login como está no banco: a caixa exata ou, sem ela, o único que combine.
+
+    Sem nenhum, ou com mais de um, devolve o digitado, que não é o login de ninguém.
+    """
+    parecidos = list(
+        get_user_model()
+        .objects.filter(username__iexact=digitado)
+        .values_list("username", flat=True)
+    )
+    if digitado not in parecidos and len(parecidos) == 1:
+        return parecidos[0]
+    return digitado
 
 
 @transaction.atomic
@@ -72,10 +88,15 @@ def alterar_usuario(usuario, *, autor, nome, perfis, superusuario, ativo):
         _exigir_outro_superusuario(atual)
     grupos = _grupos_exigidos(perfis, superusuario)
 
+    if atual.is_active and not ativo:
+        # Encerra as sessões da pessoa, sem trocar a senha: ver `Usuario`.
+        atual.date_joined = timezone.now()
     atual.first_name = nome
     atual.is_superuser = superusuario
     atual.is_active = ativo
-    atual.save(update_fields=["first_name", "is_superuser", "is_active"])
+    atual.save(
+        update_fields=["first_name", "is_superuser", "is_active", "date_joined"]
+    )
     atual.groups.set(grupos)
 
 

@@ -13,6 +13,7 @@ import os
 import re
 import signal
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -904,29 +905,34 @@ def timedatectl(tmp_path):
     return Substituto(tmp_path / "sistema", "timedatectl")
 
 
+def copiar_script(timedatectl):
+    """Cópia do script em que todo `timedatectl` é o substituto."""
+    assert SCRIPT.is_file(), f"falta criar {SCRIPT.relative_to(PASTA_TERMINAL)}"
+    texto = SCRIPT.read_text()
+    assert re.match(r"#!/bin/sh\b", texto), "o script não é em sh"
+    assert re.search(r"/usr/bin/timedatectl\b", texto), "sem caminho fixo"
+    comandos = re.sub(r"^\s*#.*$", "", texto, flags=re.MULTILINE)
+    # Nada mais aqui pode mudar o relógio da máquina que roda os testes.
+    proibido = re.search(
+        r"\b(sudo|hwclock|busctl|systemctl)\b|\bdate\b[^\n]*\s(-\w*s|--set)",
+        comandos,
+    )
+    assert proibido is None, f"comando proibido no teste: {proibido.group()}"
+
+    copia = timedatectl.caminho.parent / "ajustar-relogio"
+    copia.write_text(
+        re.sub(r"[\w./-]*\btimedatectl\b", str(timedatectl.caminho), texto)
+    )
+    copia.chmod(0o755)
+    return copia
+
+
 @pytest.fixture
 def abrir_script(tmp_path):
-    """Abre uma cópia do script em que todo `timedatectl` é o substituto."""
     abertos = []
 
     def abrir(timedatectl, *argumentos):
-        assert SCRIPT.is_file(), f"falta criar {SCRIPT.relative_to(PASTA_TERMINAL)}"
-        texto = SCRIPT.read_text()
-        assert re.match(r"#!/bin/sh\b", texto), "o script não é em sh"
-        assert re.search(r"/usr/bin/timedatectl\b", texto), "sem caminho fixo"
-        comandos = re.sub(r"^\s*#.*$", "", texto, flags=re.MULTILINE)
-        # Nada mais aqui pode mudar o relógio da máquina que roda os testes.
-        proibido = re.search(
-            r"\b(sudo|hwclock|busctl|systemctl)\b|\bdate\b[^\n]*\s(-\w*s|--set)",
-            comandos,
-        )
-        assert proibido is None, f"comando proibido no teste: {proibido.group()}"
-
-        copia = timedatectl.caminho.parent / "ajustar-relogio"
-        copia.write_text(
-            re.sub(r"[\w./-]*\btimedatectl\b", str(timedatectl.caminho), texto)
-        )
-        copia.chmod(0o755)
+        copia = copiar_script(timedatectl)
         pasta = tmp_path / "execucao"
         pasta.mkdir(exist_ok=True)
         processo = subprocess.Popen(
@@ -947,8 +953,8 @@ def abrir_script(tmp_path):
 
 @pytest.fixture
 def rodar_script(tmp_path, abrir_script, timedatectl):
-    def rodar(*argumentos, com=timedatectl):
-        processo = abrir_script(com, *argumentos)
+    def rodar(*argumentos):
+        processo = abrir_script(timedatectl, *argumentos)
         _, erros = processo.communicate(timeout=PRAZO)
         assert list((tmp_path / "execucao").iterdir()) == [], "o argumento foi executado"
         return subprocess.CompletedProcess(
@@ -1057,28 +1063,9 @@ def test_ca07_script_recusa_sem_chamar_o_timedatectl(
     assert timedatectl.chamadas == []
 
 
-def test_ca07_falha_no_ajuste_religa_a_hora_automatica_e_sai_com_erro(
-    rodar_script, timedatectl
-):
-    timedatectl.responder('case "$*" in *set-time*) exit 1 ;; esac')
-
-    resultado = rodar_script("2027-02-10T07:30")
-
-    assert resultado.returncode != 0
-    mudancas = ler_mudancas(timedatectl)
-    assert "set-time" in [comando for comando, *_ in mudancas]
-    conferir_ntp(mudancas[0], False)
-    conferir_ntp(mudancas[-1], True)
-
-
-def test_ca07_falha_ao_desligar_a_hora_automatica_sai_com_erro(
-    rodar_script, timedatectl
-):
-    timedatectl.responder('case "$*" in *set-ntp*) exit 1 ;; esac')
-
-    assert rodar_script("2027-02-10T07:30").returncode != 0
-
-
+SO_AO_DESLIGAR = (
+    'case "$*" in *set-ntp*false|*set-ntp*0|*set-ntp*no|*set-ntp*off) {} ;; esac'
+)
 SO_AO_RELIGAR = 'case "$*" in *set-ntp*true|*set-ntp*1|*set-ntp*yes|*set-ntp*on) {} ;; esac'
 
 
@@ -1095,38 +1082,213 @@ def test_ca07_falha_so_ao_religar_avisa_e_sai_com_0(rodar_script, timedatectl):
     ]
 
 
-def test_ca07_falha_no_ajuste_e_ao_religar_sai_com_erro(rodar_script, timedatectl):
-    timedatectl.responder(
-        'case "$*" in *set-time*) exit 1 ;; esac\n' + SO_AO_RELIGAR.format("exit 1")
-    )
+def test_ca07_falha_ao_desligar_avisa_e_ajusta_assim_mesmo(rodar_script, timedatectl):
+    # Como num aparelho sem serviço de hora automática.
+    timedatectl.responder(SO_AO_DESLIGAR.format("exit 1"))
 
-    assert rodar_script("2027-02-10T07:30").returncode != 0
+    resultado = rodar_script("2027-02-10T07:30")
+
+    assert resultado.returncode == 0
+    assert resultado.stderr.strip()
+    desligar, (comando, _), religar = ler_mudancas(timedatectl)
+    conferir_ntp(desligar, False)
+    assert comando == "set-time"
+    conferir_ntp(religar, True)
 
 
-def test_ca07_cada_chamada_presa_e_interrompida_em_5_segundos(rodar_script, tmp_path):
-    # Ao mesmo tempo, para esperar os 5 segundos uma vez só.
-    corpos = {
-        "ajuste_preso": 'case "$*" in *set-time*) exec sleep 60 ;; esac',
-        "religar_preso": SO_AO_RELIGAR.format("exec sleep 60"),
-        "ajuste_lento": 'case "$*" in *set-time*) sleep 3 ;; esac',
-    }
+# --- CA-07: recusas e chamadas presas ------------------------------------
+
+NO_AJUSTE = 'case "$*" in *set-time*) {} ;; esac'
+# Mensagem do systemd até a versão 255, com a hora automática ainda parando.
+RECUSAR = "echo 'Previous request is not finished, refusing.' >&2; exit 1"
+PRESO = "exec sleep 60"
+# Nem o SIGTERM encerra: o `sleep` herda o sinal ignorado.
+SURDO = "trap '' TERM; exec sleep 60"
+# Conta as chamadas de set-time num arquivo ao lado do substituto.
+CONTAR = 'echo x >> "$0.vezes"; vezes=$(wc -l < "$0.vezes")'
+# Segundos, com casas, desde o primeiro set-time.
+CRONOMETRAR = (
+    'agora=$(date +%s%3N); [ -f "$0.inicio" ] || echo "$agora" > "$0.inicio"; '
+    'passou=$((agora - $(cat "$0.inicio")))'
+)
+
+DEMORADOS = {
+    "recusa_3_vezes": NO_AJUSTE.format(f"{CONTAR}; [ $vezes -gt 3 ] || {{ {RECUSAR}; }}"),
+    "recusa_sempre": NO_AJUSTE.format(RECUSAR),
+    "recusa_sempre_e_demora": NO_AJUSTE.format(f"sleep 2; {RECUSAR}"),
+    "recusa_sempre_e_nao_religa": "\n".join(
+        [NO_AJUSTE.format(RECUSAR), SO_AO_RELIGAR.format("exit 1")]
+    ),
+    "recusa_sempre_e_nao_desliga": "\n".join(
+        [SO_AO_DESLIGAR.format("exit 1"), NO_AJUSTE.format(RECUSAR)]
+    ),
+    "ajuste_preso": NO_AJUSTE.format(PRESO),
+    "ajuste_surdo": NO_AJUSTE.format(SURDO),
+    "recusa_e_depois_prende": NO_AJUSTE.format(
+        f"{CONTAR}; [ $vezes -gt 1 ] || {{ {RECUSAR}; }}; {PRESO}"
+    ),
+    "ajuste_lento": NO_AJUSTE.format("sleep 3"),
+    "religar_preso": SO_AO_RELIGAR.format(PRESO),
+    "tudo_preso": SURDO,
+    # O caso mais longo: recusa quase até o fim e prende na última tentativa.
+    "recusa_e_prende_no_fim": "\n".join(
+        [
+            NO_AJUSTE.format(
+                f"{CRONOMETRAR}; [ $passou -ge 9000 ] || {{ {RECUSAR}; }}"
+            ),
+            SURDO,
+        ]
+    ),
+}
+
+
+@pytest.fixture(scope="module")
+def demorados(tmp_path_factory):
+    """Roda todos ao mesmo tempo, para a espera ser só a do mais longo."""
+    pasta = tmp_path_factory.mktemp("demorados")
     falsos = {
-        nome: Substituto(tmp_path / nome, "timedatectl", corpo)
-        for nome, corpo in corpos.items()
+        nome: Substituto(pasta / nome, "timedatectl", corpo)
+        for nome, corpo in DEMORADOS.items()
     }
-    with ThreadPoolExecutor() as executor:
-        # O prazo de `rodar_script` falha se a chamada não for interrompida.
-        pedidos = {
-            nome: executor.submit(rodar_script, "2027-02-10T07:30", com=falso)
-            for nome, falso in falsos.items()
-        }
-        resultados = {nome: pedido.result() for nome, pedido in pedidos.items()}
+    # Todos escritos antes de rodar o primeiro: um processo criado no meio da
+    # escrita herda o arquivo aberto, e executá-lo dá "Text file busy".
+    copias = {nome: copiar_script(falso) for nome, falso in falsos.items()}
 
-    assert resultados["ajuste_preso"].returncode != 0
-    conferir_ntp(ler_mudancas(falsos["ajuste_preso"])[-1], True)
-    assert resultados["religar_preso"].returncode == 0
-    assert resultados["religar_preso"].stderr.strip()
-    assert resultados["ajuste_lento"].returncode == 0
+    def rodar(nome):
+        erros = pasta / nome / "erros"
+        inicio = time.monotonic()
+        # Em arquivo: quem ficasse preso seguraria um pipe aberto.
+        with erros.open("w") as saida:
+            try:
+                codigo = subprocess.run(
+                    [str(copias[nome]), "2027-02-10T07:30"], cwd=pasta / nome, timeout=35,
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=saida,
+                ).returncode
+            except subprocess.TimeoutExpired:
+                codigo = None
+        return {
+            "codigo": codigo,
+            "duracao": time.monotonic() - inicio,
+            "erros": erros.read_text().strip(),
+            "mudancas": ler_mudancas(falsos[nome]),
+        }
+
+    with ThreadPoolExecutor(len(DEMORADOS)) as executor:
+        return dict(zip(DEMORADOS, executor.map(rodar, DEMORADOS)))
+
+
+def conferir_erro_do_script(caso):
+    assert caso["codigo"] is not None, "o script não terminou"
+    assert caso["codigo"] != 0
+
+
+def conferir_ajustes(caso):
+    """Desliga, tenta sempre a mesma data e religa uma vez. Devolve as tentativas."""
+    desligar, *ajustes, religar = caso["mudancas"]
+    conferir_ntp(desligar, False)
+    conferir_ntp(religar, True)
+    assert set(ajustes) in (
+        {("set-time", "2027-02-10 07:30")}, {("set-time", "2027-02-10 07:30:00")}
+    )
+    return len(ajustes)
+
+
+def test_ca07_ajuste_recusado_no_comeco_e_repetido_ate_ser_aceito(demorados):
+    caso = demorados["recusa_3_vezes"]
+
+    assert caso["codigo"] == 0, caso["erros"]
+    assert conferir_ajustes(caso) == 4
+    assert caso["duracao"] < 10
+
+
+@pytest.mark.parametrize(
+    ("nome", "tentativas"),
+    [
+        # Pausa curta, mas sem ocupar o processador o tempo todo.
+        ("recusa_sempre", range(5, 111)),
+        ("recusa_sempre_e_nao_religa", range(5, 111)),
+        ("recusa_sempre_e_nao_desliga", range(5, 111)),
+        # O tempo de cada recusa também conta nos 10 segundos.
+        ("recusa_sempre_e_demora", range(2, 7)),
+    ],
+)
+def test_ca07_ajuste_sempre_recusado_desiste_em_10_segundos_religa_e_da_erro(
+    demorados, nome, tentativas
+):
+    caso = demorados[nome]
+
+    conferir_erro_do_script(caso)
+    assert conferir_ajustes(caso) in tentativas
+    assert 8 <= caso["duracao"] <= 14
+    assert caso["erros"]
+
+
+@pytest.mark.parametrize(
+    ("nome", "tentativas"),
+    [("ajuste_preso", 1), ("ajuste_surdo", 1), ("recusa_e_depois_prende", 2)],
+)
+def test_ca07_ajuste_preso_e_interrompido_em_5_segundos_e_nao_repete(
+    demorados, nome, tentativas
+):
+    caso = demorados[nome]
+
+    conferir_erro_do_script(caso)
+    assert conferir_ajustes(caso) == tentativas
+    assert caso["duracao"] < 10
+
+
+def test_ca07_ajuste_lento_dentro_do_limite_e_aceito(demorados):
+    caso = demorados["ajuste_lento"]
+
+    assert caso["codigo"] == 0, caso["erros"]
+    assert conferir_ajustes(caso) == 1
+
+
+def test_ca07_religar_preso_e_interrompido_avisa_e_sai_com_0(demorados):
+    caso = demorados["religar_preso"]
+
+    assert caso["codigo"] == 0
+    assert caso["erros"]
+    assert conferir_ajustes(caso) == 1
+    assert caso["duracao"] < 10
+
+
+@pytest.mark.parametrize("nome", ["tudo_preso", "recusa_e_prende_no_fim"])
+def test_ca07_no_pior_caso_o_script_termina_em_menos_de_30_segundos(demorados, nome):
+    caso = demorados[nome]
+
+    conferir_erro_do_script(caso)
+    assert caso["duracao"] < 30
+    tentativas = conferir_ajustes(caso)
+    assert tentativas == 1 if nome == "tudo_preso" else tentativas > 1
+
+
+@pytest.mark.parametrize("sinal", [signal.SIGTERM, signal.SIGHUP])
+def test_ca07_sinal_na_pausa_entre_tentativas_religa_e_para_de_tentar(
+    abrir_script, timedatectl, tmp_path, sinal
+):
+    timedatectl.responder(NO_AJUSTE.format(RECUSAR))
+    processo = abrir_script(timedatectl, "2027-02-10T07:30")
+    sem_saida = tmp_path / "sem-saida.log"
+    sem_saida.touch()
+    esperar(
+        lambda: len(ler_mudancas(timedatectl)) >= 2, processo, sem_saida,
+        "chamar o set-time",
+    )
+    # A recusa é imediata: logo depois dela, o script está na pausa.
+    time.sleep(0.1)
+    assert processo.poll() is None, "o script terminou sem repetir o ajuste"
+
+    processo.send_signal(sinal)
+    inicio = time.monotonic()
+    processo.wait(timeout=PRAZO)
+
+    assert time.monotonic() - inicio < 4
+    assert processo.returncode != 0
+    mudancas = ler_mudancas(timedatectl)
+    conferir_ntp(mudancas[0], False)
+    conferir_ntp(mudancas[-1], True)
+    assert [comando for comando, _ in mudancas].count("set-ntp") == 2
 
 
 @pytest.mark.parametrize("sinal", [signal.SIGTERM, signal.SIGHUP])

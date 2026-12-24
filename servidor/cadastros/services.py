@@ -302,12 +302,13 @@ CATEGORIAS = (
 
 @dataclass(frozen=True)
 class AlunoDaPrevia:
-    """`matricula` é a gravada, se já houver. Os dois últimos, só quando mudam."""
+    """`matricula` é a gravada, se já houver. Os `_anterior`, só quando mudam."""
 
     matricula: str
     nome: str
     nome_anterior: str = ""
     turma_anterior: str = ""
+    estava_inativo: bool = False
 
 
 @dataclass(frozen=True)
@@ -451,6 +452,7 @@ def _comparar(turma, nomes):
                 nome,
                 nome_anterior=gravado.nome if gravado.nome != nome else "",
                 turma_anterior=nome_com_curso(gravado.turma) if mudou_de_turma else "",
+                estava_inativo=not gravado.ativo,
             )
         )
     listas["inativados"] = [

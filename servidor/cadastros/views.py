@@ -5,7 +5,7 @@ from functools import partial
 
 from django.contrib import messages
 from django.core.files.uploadedfile import InMemoryUploadedFile
-from django.core.files.uploadhandler import FileUploadHandler
+from django.core.files.uploadhandler import FileUploadHandler, SkipFile
 from django.core.paginator import Paginator
 from django.forms.models import model_to_dict
 from django.http import Http404
@@ -218,9 +218,16 @@ class ArquivoSoEmMemoria(FileUploadHandler):
     """Nunca grava em disco, qualquer que seja o tamanho, como o Django faria.
 
     Guarda o bastante para `ler_planilha` ver que passou do limite, e descarta o resto.
+    Do segundo arquivo em diante, descarta tudo e só anota em `mais_de_um`.
     """
 
+    conteudo = None
+    mais_de_um = False
+
     def new_file(self, *args, **kwargs):
+        if self.conteudo is not None:
+            self.mais_de_um = True
+            raise SkipFile
         super().new_file(*args, **kwargs)
         self.conteudo = io.BytesIO()
 
@@ -255,7 +262,10 @@ def _importar(request):
     enviado = request.method == "POST"
     form = ImportarForm(*([request.POST, request.FILES] if enviado else []))
     erros = []
-    if form.is_valid():
+    # Só vale depois de ler `request.POST`, aqui em cima.
+    if request.upload_handlers[0].mais_de_um:
+        erros = ["Envie um arquivo só."]
+    elif form.is_valid():
         turma, modelo = form.cleaned_data["turma"], form.cleaned_data["modelo"]
         try:
             planilha = ler_planilha(form.cleaned_data["planilha"], modelo)

@@ -31,7 +31,7 @@
       <tr class="d-block d-md-table-row py-2 border-bottom">
         <td class="d-block d-md-table-cell px-md-3 py-1 py-md-2 nome">{{ aluno.matricula }}</td>
         <td class="d-block d-md-table-cell px-md-3 py-1 py-md-2 fw-semibold nome">{{ aluno.nome }}</td>
-        <td class="d-block d-md-table-cell px-md-3 py-1 py-md-2 nome">{{ mudanca }}{% if aluno.turma_anterior %} {{ aluno.turma_anterior }}{% endif %}{% if aluno.nome_anterior %} <span class="d-block small text-secondary">Nome atual: {{ aluno.nome_anterior }}</span>{% endif %}</td>
+        <td class="d-block d-md-table-cell px-md-3 py-1 py-md-2 nome">{{ mudanca }}{% if aluno.turma_anterior %} {{ aluno.turma_anterior }}{% if aluno.estava_inativo %} e volta a ficar ativo{% endif %}{% endif %}{% if aluno.nome_anterior %} <span class="d-block small text-secondary">Nome atual: {{ aluno.nome_anterior }}</span>{% endif %}</td>
       </tr>
       {% endfor %}{% endfor %}
     </tbody>

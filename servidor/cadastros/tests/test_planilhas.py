@@ -606,3 +606,80 @@ def test_ca08_arquivo_de_2_mb_e_aceito():
 
 def test_ca08_arquivo_acima_de_2_mb_e_recusado():
     erros_de(xlsx_com_tamanho(2 * 1024 * 1024 + 1))
+
+
+# CA-09: caracteres invisíveis
+
+
+@pytest.mark.parametrize("coluna", ["matricula", "nome"])
+@pytest.mark.parametrize(
+    ("formato", "invisivel"),
+    [
+        pytest.param("xls", "\x00", id="xls-nul"),
+        pytest.param("xls", "\x07", id="xls-controle"),
+        pytest.param("xls", "\u200b", id="xls-largura-zero"),
+        pytest.param("xlsx", "\u200b", id="xlsx-largura-zero"),
+        pytest.param("xlsx", "\u202e", id="xlsx-inverte-texto"),
+    ],
+)
+def test_ca09_caractere_invisivel_aponta_a_linha(formato, invisivel, coluna):
+    matricula, nome, email = ALUNOS[1]
+    if coluna == "matricula":
+        matricula = matricula[:4] + invisivel + matricula[4:]
+    else:
+        nome = nome[:4] + invisivel + nome[4:]
+    alunos = [ALUNOS[0], (matricula, nome, email), ALUNOS[2]]
+
+    erros = erros_de(GERADORES[formato](linhas_do_modelo(alunos)))
+
+    assert len(erros) == 1
+    assert aponta_linha(erros, 3)
+    assert invisivel not in erros[0]
+    assert "Exemplo" not in erros[0]
+
+
+# CA-10: .xlsx montado para enganar
+
+
+def trocar_na_aba(conteudo, trocar):
+    """Devolve o .xlsx com o XML da primeira aba passado por `trocar`."""
+    saida = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(conteudo)) as original,
+        zipfile.ZipFile(saida, "w", zipfile.ZIP_DEFLATED) as copia,
+    ):
+        for parte in original.namelist():
+            dados = original.read(parte)
+            if parte == "xl/worksheets/sheet1.xml":
+                trocado = trocar(dados)
+                assert trocado != dados
+                dados = trocado
+            copia.writestr(parte, dados)
+    return saida.getvalue()
+
+
+def test_ca10_xlsx_pequeno_que_se_expande_demais_e_recusado():
+    conteudo = trocar_na_aba(
+        gerar_xlsx(linhas_do_modelo()), lambda xml: xml + b" " * (30 * 1024 * 1024)
+    )
+    assert len(conteudo) < 100 * 1024
+
+    erros_de(conteudo)
+
+
+def test_ca10_xlsx_com_doctype_e_recusado():
+    conteudo = trocar_na_aba(
+        gerar_xlsx(linhas_do_modelo()),
+        lambda xml: b'<!DOCTYPE a [<!ENTITY b "c">]>' + xml[xml.index(b"<worksheet") :],
+    )
+
+    erros_de(conteudo)
+
+
+def test_ca10_dimensao_falsa_nao_esconde_linhas():
+    conteudo = trocar_na_aba(
+        gerar_xlsx(linhas_do_modelo()),
+        lambda xml: re.sub(rb'<dimension ref="[^"]*"', b'<dimension ref="A1:D2"', xml),
+    )
+
+    assert como_tuplas(ler(conteudo)) == ESPERADO

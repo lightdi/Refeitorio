@@ -22,6 +22,8 @@ O perfil Alunos encontra um aluno, inclui quem chegou no meio do ano e corrige t
 - Nome e matrícula com caractere invisível ou de controle são recusados, como na planilha (spec 012).
 - O endereço aceita qualquer matrícula já existente. A que não existe dá 404.
 - Incluir matrícula que já existe é recusado, e a mensagem leva ao aluno existente, mesmo inativo.
+- O PostgreSQL do `compose.yaml` não registra no log os valores de um comando recusado (`log_min_error_statement=panic` e `log_error_verbosity=terse`). Sem isso, toda matrícula repetida deixaria nome e matrícula no log.
+- O aluno existente é procurado com a mesma regra da restrição do banco, para um caractere parecido não virar erro 500.
 - Só turma ativa pode ser escolhida, também para aluno inativo. A exceção é a turma inativa em que ele já está. Aluno nunca é apagado.
 - Aluno ativo exige turma ativa, seja incluído, reativado ou movido. O inativo pode ter o nome corrigido mesmo em turma inativa. Incluir, reativar e mover travam a turma, para ela não ser inativada no mesmo instante.
 - O menu ganha "Alunos" (perfil Alunos), e `/turmas/...` passa a destacar "Cursos e turmas".
@@ -40,7 +42,7 @@ O perfil Alunos encontra um aluno, inclui quem chegou no meio do ano e corrige t
 
 - Criar: templates, testes
 - Criar: `servidor/cadastros/migrations/0003_*.py`
-- Alterar: `servidor/cadastros/models.py`, `servidor/cadastros/services.py`, `servidor/cadastros/views.py`, `servidor/cadastros/urls.py`, `servidor/cadastros/forms.py`, `servidor/contas/menu.py`
+- Alterar: `servidor/compose.yaml`, `servidor/cadastros/models.py`, `servidor/cadastros/services.py`, `servidor/cadastros/views.py`, `servidor/cadastros/urls.py`, `servidor/cadastros/forms.py`, `servidor/contas/menu.py`
 
 ## Fora deste spec
 

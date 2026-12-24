@@ -76,6 +76,7 @@ DATABASES = {
 }
 
 AUTH_USER_MODEL = "contas.Usuario"
+LOGIN_URL = "/entrar/"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{nome}"}

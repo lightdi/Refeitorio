@@ -20,6 +20,8 @@ A pessoa escolhe modelo, curso, turma e arquivo, vê o que vai mudar e só entã
 - Grava `Importacao` com os totais. Importar de novo a mesma planilha não muda nenhum aluno.
 - Se o modelo trouxer a turma e ela for diferente da escolhida, recusa tudo.
 - O arquivo não é gravado em disco. Entre a prévia e a confirmação, só matrícula e nome ficam na sessão, no banco, por até 30 minutos, e saem ao confirmar ou cancelar.
+- Quem vem de outra turma e estava inativo continua em `de_outra_turma`, mas o item traz `estava_inativo`, a tela diz que ele volta a ficar ativo e a assinatura cobre isso. Nenhuma mudança é gravada sem ter aparecido na prévia.
+- Um arquivo por envio: com mais de um, só o primeiro ocupa memória, e o envio é recusado.
 - A importação não conta com erro do banco no uso normal, como tentar incluir matrícula que já existe: o PostgreSQL registra os valores no log dele. Erro do banco fica só para a disputa entre duas gravações.
 - A tela orienta a importar do último ano para o primeiro na virada do ano.
 
@@ -43,6 +45,7 @@ A pessoa escolhe modelo, curso, turma e arquivo, vê o que vai mudar e só entã
 - **CA-05:** Dados 3 de 10 inativados, então não há alerta; com 4 de 10, há, e sem a segunda confirmação nada é gravado.
 - **CA-06:** Dado um erro no meio da gravação, então nada muda.
 - **CA-07:** Dado que o banco mudou entre a prévia e a confirmação, então nada é gravado e vejo a prévia nova.
+- **CA-13:** Dado um aluno inativo em outra turma, então a prévia diz que ele vem de lá e volta a ficar ativo. Se ele for inativado depois da prévia, então nada é gravado e vejo a prévia nova.
 - **CA-08:** Dada só a prévia, sem confirmar, então o banco de alunos não muda.
 - **CA-09:** Dada a confirmação, o cancelamento ou 30 minutos passados, então a sessão não tem mais nome nem matrícula.
 - **CA-10:** Dado um modelo que traga a turma, diferente da escolhida, então é recusado inteiro.

@@ -1,0 +1,19 @@
+{# Inclui ou edita um cadastro. Recebe `titulo`, `form` e `lista`, o nome da rota de volta. #}
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block conteudo %}
+<h1>{{ titulo }}</h1>
+<div class="card"><div class="card-body">
+  <form method="post" class="formulario">
+    {% csrf_token %}
+    {% for erro in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ erro }}</div>{% endfor %}
+    {% for campo in form %}
+    {% if campo.widget_type == "checkbox" %}{% include "caixa.html" %}{% else %}{% include "campo.html" %}{% endif %}
+    {% endfor %}
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-primary">Salvar</button>
+      <a class="btn btn-secondary" href="{% url lista %}">Cancelar</a>
+    </div>
+  </form>
+</div></div>
+{% endblock %}

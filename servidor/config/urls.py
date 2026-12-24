@@ -5,4 +5,5 @@ from config.views import saude
 urlpatterns = [
     path("saude/", saude, name="saude"),
     path("", include("contas.urls")),
+    path("", include("cadastros.urls")),
 ]

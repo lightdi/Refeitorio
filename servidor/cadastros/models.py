@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.db.models.functions import Lower
 
@@ -66,9 +67,21 @@ class Aluno(models.Model):
             models.CheckConstraint(
                 condition=~models.Q(matricula=""), name="aluno_matricula_nao_vazia"
             ),
+            models.UniqueConstraint(Lower("matricula"), name="aluno_matricula_unica"),
         ]
 
     def delete(self, *args, **kwargs):
         raise ExclusaoProibida(MENSAGEM_EXCLUSAO)
 
     delete.alters_data = True
+
+
+class Importacao(models.Model):
+    """Histórico de importações. Não guarda a planilha nem dado de aluno."""
+
+    turma = models.ForeignKey(Turma, on_delete=models.PROTECT)
+    modelo = models.CharField(max_length=50)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    quando = models.DateTimeField(auto_now_add=True)
+    # Só números. Quem grava é que garante.
+    totais = models.JSONField()

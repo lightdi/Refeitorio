@@ -1,0 +1,6 @@
+{# Caixa de marcar. Uso: {% include "caixa.html" with campo=form.ativo %} #}
+<div style="accent-color: var(--verde)">
+  <label class="d-flex align-items-center gap-2 py-2 fw-semibold">{{ campo }} {{ campo.label }}</label>
+  {{ campo.errors }}
+  {% if campo.help_text %}<div class="form-text mt-0" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</div>{% endif %}
+</div>

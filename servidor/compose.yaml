@@ -4,6 +4,8 @@ services:
   banco:
     image: postgres:17
     restart: unless-stopped
+    # Sem isto, um comando recusado deixaria nome e matrícula de aluno no log.
+    command: ["postgres", "-c", "log_min_error_statement=panic", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_DB: ${BANCO_NOME:-refeitorio}
       POSTGRES_USER: ${BANCO_USUARIO:-refeitorio}

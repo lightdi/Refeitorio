@@ -84,7 +84,7 @@ Toda regra de negócio, rota da API e permissão nasce de um teste. Quem escreve
 2. O `codificador` escreve o mínimo de código para passar, sem tocar nos testes.
 3. Com todos os testes passando, ele melhora o código.
 
-- Comece pela importação, pela sincronização, pela troca de registro e pela data ao ligar. São as que causam perda ou erro de dado.
+- Comece pela importação, pela sincronização, pelo registro e por desfazer e pela data ao ligar. São as que causam perda ou erro de dado.
 - Defeito encontrado: primeiro um teste que o reproduz, depois a correção.
 - Nunca apague, pule ou enfraqueça um teste para ele passar. Se o teste estiver errado, explique e pergunte.
 - Teste o comportamento, não a implementação. Use banco de verdade: PostgreSQL no servidor e SQLite no terminal.
@@ -93,4 +93,28 @@ Toda regra de negócio, rota da API e permissão nasce de um teste. Quem escreve
 
 ## Comandos
 
-Ainda não existem. Crie na fase 0 e registre aqui como subir o servidor, subir o terminal, rodar os testes e gerar dados fictícios.
+Preparar, uma vez, dentro de `servidor/` (Python 3.12+) e de `terminal/` (Python 3.11+):
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+```
+
+PostgreSQL para os testes do servidor:
+
+```bash
+docker run -d --name refeitorio-teste -e POSTGRES_USER=refeitorio -e POSTGRES_PASSWORD=teste -e POSTGRES_DB=refeitorio -p 127.0.0.1:5432:5432 postgres:17
+```
+
+Testes do servidor, dentro de `servidor/`:
+
+```bash
+BANCO_SENHA=teste .venv/bin/pytest
+```
+
+Testes do terminal, dentro de `terminal/`:
+
+```bash
+.venv/bin/pytest
+```
+
+Ainda faltam, nos specs da fase 0: subir o servidor, subir o terminal e gerar dados fictícios.

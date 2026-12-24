@@ -1,0 +1,86 @@
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _lista(nome, padrao=""):
+    return [v.strip() for v in os.environ.get(nome, padrao).split(",") if v.strip()]
+
+
+DEBUG = os.environ.get("DEPURAR", "0") == "1"
+SECRET_KEY = os.environ.get("CHAVE_SECRETA", "")
+if DEBUG and not SECRET_KEY:
+    SECRET_KEY = "insegura-so-para-desenvolvimento"
+
+ALLOWED_HOSTS = _lista("HOSTS_PERMITIDOS", "localhost,127.0.0.1")
+CSRF_TRUSTED_ORIGINS = _lista("ORIGENS_CONFIAVEIS")
+
+INSTALLED_APPS = [
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "contas",
+    "cadastros",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ.get("BANCO_NOME", "refeitorio"),
+        "USER": os.environ.get("BANCO_USUARIO", "refeitorio"),
+        "PASSWORD": os.environ.get("BANCO_SENHA", ""),
+        "HOST": os.environ.get("BANCO_HOST", "localhost"),
+        "PORT": os.environ.get("BANCO_PORTA", "5432"),
+        # Cada cópia de trabalho dos specs em paralelo usa o seu.
+        "TEST": {"NAME": os.environ.get("BANCO_TESTE_NOME", "teste_refeitorio")},
+    }
+}
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": f"django.contrib.auth.password_validation.{nome}"}
+    for nome in (
+        "UserAttributeSimilarityValidator",
+        "MinimumLengthValidator",
+        "CommonPasswordValidator",
+        "NumericPasswordValidator",
+    )
+]
+
+LANGUAGE_CODE = "pt-br"
+TIME_ZONE = "America/Fortaleza"
+USE_TZ = True
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

@@ -306,7 +306,8 @@ def test_contrato_a_paginacao_mantem_os_filtros(navegador, turma, outra):
         criar(turma, f"B{n}", f"Exemplo Outro {n:02}")
         criar(vizinha, f"V{n}", f"Exemplo N&M V{n:02}")
         criar(outra, f"O{n}", f"Exemplo N&M O{n:02}")
-    padrao = r"Exemplo (?:N&M|Outro) \w+"
+    # O número separa os alunos das opções de curso, como "Outro Curso".
+    padrao = r"Exemplo (?:N&M|Outro) [VO]?\d+"
 
     for filtro, prefixos in [
         ({"turma": turma.pk, "situacao": "todos", "busca": "n&m"}, "T"),

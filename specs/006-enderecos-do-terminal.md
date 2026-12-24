@@ -1,7 +1,7 @@
 # 006: endereços do servidor e do backup no terminal
 
 - **Fase:** 0
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 005
 - **Pode ser paralelo com:** 003 ou 004
 

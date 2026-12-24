@@ -515,3 +515,51 @@ def test_ca06_comando_sai_com_erro_sem_mudar_nada(caminho, rodar_comando):
 
     assert resultado.returncode != 0
     assert retrato(caminho) == antes
+
+
+def test_contrato_gerar_funciona_sem_banco_preparado(tmp_path):
+    from refeitorio_terminal import ficticios
+
+    caminho = tmp_path / "novo.sqlite3"
+
+    ficticios.gerar(caminho, date(2026, 3, 4))
+
+    with closing(sqlite3.connect(caminho)) as conexao:
+        assert conexao.execute("SELECT count(*) FROM aluno").fetchone() == (595,)
+
+
+def test_contrato_itens_em_json_e_foto_do_prototipo(tmp_path):
+    from refeitorio_terminal import ficticios
+
+    caminho = tmp_path / "novo.sqlite3"
+
+    ficticios.gerar(caminho, date(2026, 3, 4))
+
+    with closing(sqlite3.connect(caminho)) as conexao:
+        linhas = conexao.execute(
+            "SELECT itens, foto FROM cardapio ORDER BY data"
+        ).fetchall()
+    assert all(
+        isinstance(item, str) for itens, _ in linhas for item in json.loads(itens)
+    )
+    assert [foto for _, foto in linhas] == [
+        f"{dia}.jpg" for dia in ("segunda", "terca", "quarta", "quinta", "sexta")
+    ]
+
+
+def test_contrato_gerar_de_novo_mantem_o_id_das_turmas(tmp_path):
+    from refeitorio_terminal import ficticios
+
+    caminho = tmp_path / "novo.sqlite3"
+
+    def turmas():
+        with closing(sqlite3.connect(caminho)) as conexao:
+            return conexao.execute(
+                "SELECT id, curso_id, nome FROM turma ORDER BY id"
+            ).fetchall()
+
+    ficticios.gerar(caminho, date(2026, 3, 4))
+    antes = turmas()
+    ficticios.gerar(caminho, date(2026, 3, 11))
+
+    assert turmas() == antes

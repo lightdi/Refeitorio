@@ -11,13 +11,14 @@ O sistema lê a planilha pelo modelo escolhido e devolve só matrícula e nome, 
 
 ## Contrato
 
-- `cadastros.planilhas.MODELOS`: dicionário em ordem, da chave para o modelo, que tem `nome` para a tela. O primeiro é `google_classroom`, "Relatório de e-mails (Google Classroom)".
+- `cadastros.planilhas.MODELOS`: dicionário em ordem, da chave para o modelo, que tem o atributo `nome` para a tela. O primeiro é `google_classroom`, "Relatório de e-mails (Google Classroom)".
 - `cadastros.planilhas.ler_planilha(arquivo, modelo)`: recebe um arquivo binário aberto e a chave do modelo. Devolve `PlanilhaLida(linhas, turma)`, em que `linhas` é uma lista de `LinhaAluno(linha, matricula, nome)` e `turma` é `None` neste modelo.
+- Chave de modelo desconhecida é erro de programação: `ValueError`.
 - Erro: `PlanilhaInvalida`, com `erros`, uma lista de mensagens para a tela. Aponta o número da linha como no Excel e nunca inclui nome de aluno.
 - Aceita `.xls` e `.xlsx`, reconhecidos pelo conteúdo, não pela extensão. Lê só a primeira aba, com o cabeçalho na linha 1.
 - Acha as colunas pelo cabeçalho, sem depender de posição, acento, maiúsculas ou espaços.
 - Linha toda vazia é ignorada. Espaços sobrando são limpos.
-- Recusa: arquivo que não é Excel ou está corrompido, mais de 2 MB, mais de 1.000 linhas, coluna obrigatória faltando ou repetida, nenhuma linha de aluno, matrícula ou nome vazio, matrícula repetida, matrícula com espaço no meio ou com mais de 30 caracteres, e matrícula em célula numérica, porque pode ter perdido zeros.
+- Recusa: arquivo que não é Excel ou está corrompido, mais de 2 MB (2 × 1024 × 1024 bytes), mais de 1.000 linhas, coluna obrigatória faltando ou repetida, nenhuma linha de aluno, matrícula ou nome vazio, matrícula repetida, matrícula com espaço no meio ou com mais de 30 caracteres, e matrícula em célula numérica, porque pode ter perdido zeros.
 - As outras colunas, como o e-mail, não são guardadas nem devolvidas.
 
 ## Critérios de aceite

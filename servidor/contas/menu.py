@@ -19,6 +19,7 @@ MENU = [
     ItemDoMenu("Alunos", "/alunos/", (ALUNOS,)),
     ItemDoMenu("Cursos e turmas", "/cursos/", (ALUNOS,), ("/turmas/",)),
     ItemDoMenu("Refeitórios", "/refeitorios/", ()),
+    ItemDoMenu("Usuários", "/usuarios/", ()),
 ]
 
 

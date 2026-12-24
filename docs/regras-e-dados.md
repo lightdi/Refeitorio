@@ -13,7 +13,7 @@
 | Cardapio | data, refeicao, foto (opcional), itens em ordem | data + refeicao único |
 | Terminal | nome, refeitorio, hash do token, ativo, ultima_sincronizacao | |
 | Registro | id (UUID), aluno, turma, refeitorio, data, refeicao, tipo, vai_comer, registrado_em, recebido_em, terminal | aluno + data + refeicao + tipo único |
-| Importacao | turma, usuario, quando, totais | não guarda a planilha |
+| Importacao | turma, modelo, usuario, quando, totais | não guarda a planilha |
 
 - `refeicao`: `cafe`, `almoco` ou `janta`. A tela usa só `almoco` por enquanto.
 - `tipo`: `presenca` ou `intencao`. Só `presenca` é usado agora.
@@ -31,8 +31,8 @@
 
 ## Importação da planilha
 
-1. O usuário escolhe curso, turma e arquivo (`.xlsx` ou `.xls`).
-2. O sistema acha as colunas pelo cabeçalho, sem depender da posição, de acento ou de maiúsculas.
+1. O usuário escolhe o modelo da planilha, o curso, a turma e o arquivo (`.xlsx` ou `.xls`).
+2. O sistema acha as colunas pelo cabeçalho do modelo escolhido, sem depender da posição, de acento ou de maiúsculas.
 3. Se a planilha trouxer a turma e ela for diferente da escolhida, a importação é recusada inteira.
 4. O sistema mostra a prévia: novos, atualizados, vindos de outra turma, reativados e os que ficarão inativos.
 5. Se mais de 30% da turma for ficar inativa, a prévia mostra um alerta e pede uma segunda confirmação.
@@ -46,6 +46,16 @@ Regras por matrícula:
 - Repetida ou vazia na planilha: aponta a linha e recusa.
 
 Leia a matrícula sempre como texto. O Excel pode transformar em número e perder zeros à esquerda.
+
+### Modelos de planilha
+
+A tela tem uma lista "Modelo da planilha". Cada modelo diz quais cabeçalhos procurar e entrega sempre a mesma coisa: matrícula, nome e, se houver, turma. O resto da importação não sabe qual modelo foi usado. Se faltar uma coluna obrigatória, a importação é recusada e a mensagem diz qual.
+
+| Modelo | Formato | Colunas usadas | Colunas ignoradas | Traz a turma? |
+|---|---|---|---|---|
+| Relatório de e-mails (Google Classroom), o padrão | `.xls`, uma aba, cabeçalho na linha 1 | `Matricula`, `Nome` | `#`, `E-mail do Google Classroom` | Não |
+
+No arquivo de exemplo, todas as células são texto, a matrícula tem 12 dígitos e os nomes não estão em ordem alfabética. O e-mail nunca é gravado nem mostrado.
 
 ## Sincronização
 

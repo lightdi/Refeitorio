@@ -63,7 +63,7 @@ Para implementar: o Flask não muda a hora sozinho. Ele chama um script próprio
 
 - Telas de referência em `docs/administrativo/`.
 - Cadastro de refeitórios, cursos, turmas, usuários e terminais.
-- Importação de alunos por planilha do SUAP, uma por turma, com prévia antes de gravar.
+- Importação de alunos por planilha, uma por turma, com escolha do modelo da planilha e prévia antes de gravar.
 - Cadastro de cardápio para café, almoço e janta, escolhendo uma foto existente ou enviando uma nova.
 - Relatórios com gráficos e exportação para Excel.
 
@@ -118,7 +118,7 @@ O TV Box entra cedo, na fase 2, porque é o maior risco técnico do projeto.
 
 Pergunte ao responsável antes de implementar qualquer uma destas:
 
-1. Quais são as colunas exatas da planilha do SUAP? É preciso um arquivo de exemplo com nomes trocados.
+1. **Respondida.** O primeiro modelo de planilha está em `docs/regras-e-dados.md`, em "Modelos de planilha". Outros virão, e a tela tem uma lista para escolher.
 2. Qual é a lista completa de cursos e turmas? Já citados: Informática, Agropecuária, Agroindústria, Meio Ambiente e Educação Física.
 3. Quais serão os horários exatos de café, almoço e janta? Só se sabe que o almoço vai das 11h até umas 13h ou 14h. E quantos almoços saem por dia em cada refeitório?
 4. Quem vê os relatórios? Suposição atual: os dois perfis veem os totais, e só o perfil Alunos e o superusuário veem dados por aluno.
@@ -126,9 +126,11 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 6. Por quanto tempo guardar os registros individuais? Vale consultar o encarregado de dados do instituto.
 7. **Fase 2.** Qual é o modelo do TV Box, a memória e a versão do Armbian? Suposição atual: Python 3.11 ou mais novo.
 8. **Fase 1.** Na virada do ano, quase toda turma vai passar de 30% de inativos, e o alerta perde o valor. Sugestão: importar do último ano para o primeiro, ou criar um modo próprio.
-9. **Fase 1.** A planilha pode trazer a matrícula como número, já sem os zeros à esquerda. Alguma matrícula do campus começa com zero?
+9. **Respondida para o primeiro modelo:** a matrícula vem como texto, com 12 dígitos. Conferir em cada modelo novo.
 10. **Fase 2.** O botão "Não" faz sentido na fila, onde só está quem vai comer? Sugestão: deixar só "Almoçar" e uma opção de desfazer.
 11. **Fase 2.** Nome completo e matrícula de menores ficam visíveis a quem passar pela fila. Sugestão: mostrar só o final da matrícula.
 12. **Fase 2.** Ajustar a data para o futuro, por engano, trava o terminal: a data certa passa a ser anterior ao último registro. Falta um limite máximo.
 13. **Fase 3.** Com a data muito errada, o HTTPS falha e o terminal não consegue acertar a hora pelo servidor. Sugestão: usar NTP antes. A rede do campus libera a porta UDP 123?
 14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?
+15. **Fase 1.** O primeiro modelo de planilha não traz a turma, então o critério 6 não pode ser cumprido com ele. Sugestão: comparar com o banco. Se a maioria das matrículas já estiver ativa em outra turma, mostrar de qual turma elas são e exigir uma segunda confirmação.
+16. **Fase 1.** Os modelos de planilha ficam no código, com teste, ou o superusuário cadastra pela tela? Sugestão: no código.

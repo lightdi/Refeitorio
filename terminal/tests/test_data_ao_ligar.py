@@ -8,10 +8,12 @@ ajusta é um substituto, e o script roda numa cópia que aponta para outro.
 import builtins
 import importlib
 import io
+import json
 import os
 import re
+import signal
 import subprocess
-import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -19,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from test_base_do_terminal import PASTA_TERMINAL, PRAZO
+from test_base_do_terminal import PASTA_TERMINAL, PRAZO, esperar
 from test_registro_do_aluno import (
     ALMEIDA,
     conferir_erro,
@@ -34,6 +36,7 @@ from test_registro_do_aluno import (
 )
 
 FORTALEZA = ZoneInfo("America/Fortaleza")
+DATA_FIXA = datetime(2026, 12, 1, 0, 0, 0, tzinfo=FORTALEZA)
 ULTIMO = datetime(2027, 2, 10, 12, 0, 0, tzinfo=FORTALEZA)
 AGORA = ULTIMO + timedelta(days=1)
 # Como liga um TV Box sem bateria no relógio.
@@ -166,7 +169,11 @@ def sincronizar_em(caminho, valor):
 
 
 def ler_relogio(cliente):
-    corpo = ler_json(cliente.get("/api/relogio"))
+    return conferir_situacao(cliente.get("/api/relogio"))
+
+
+def conferir_situacao(resposta):
+    corpo = ler_json(resposta)
     assert set(corpo) == {"agora", "confirmado", "pode_confirmar", "minima", "maxima"}
     assert type(corpo["confirmado"]) is bool
     assert type(corpo["pode_confirmar"]) is bool
@@ -184,10 +191,14 @@ def confirmar(cliente):
     return cliente.post("/api/relogio/confirmar", json={})
 
 
-def ajustar(cliente, nova):
+def ajustar(cliente, nova, **outros):
     if isinstance(nova, datetime):
         nova = escrever(nova)
-    return cliente.post("/api/relogio/ajustar", json={"nova": nova})
+    return cliente.post("/api/relogio/ajustar", json={"nova": nova} | outros)
+
+
+def voltar(cliente, nova):
+    return ajustar(cliente, nova, confirmar_volta=True)
 
 
 def escrever(instante):
@@ -195,8 +206,16 @@ def escrever(instante):
 
 
 def conferir_sucesso(resposta):
-    # O spec não fixa o corpo da resposta.
-    assert resposta.status_code in (200, 204), resposta.get_data(as_text=True)
+    assert conferir_situacao(resposta)["confirmado"] is True
+
+
+def conferir_pede_volta(resposta, ate):
+    assert resposta.status_code == 409, resposta.get_data(as_text=True)
+    corpo = resposta.get_json()
+    assert set(corpo) == {"erro", "precisa_confirmar", "ate"}
+    assert corpo["precisa_confirmar"] is True
+    assert isinstance(corpo["erro"], str) and corpo["erro"].strip()
+    conferir_instante(corpo["ate"], ate)
 
 
 def conferir_travado(cliente):
@@ -325,9 +344,10 @@ def test_ca02_ler_boot_id_devolve_o_do_linux(modulo):
     assert modulo.ler_boot_id().strip() == BOOT_ID.read_text().strip()
 
 
-def test_ca02_sem_conseguir_ler_o_boot_id_conta_como_nao_confirmado(
-    ligar, modulo, monkeypatch
+def test_ca02_sem_conseguir_ler_o_boot_id_responde_503_e_continua_travado(
+    caminho, ligar, modulo, monkeypatch
 ):
+    registrar_em(caminho, ULTIMO)
     cliente = ligar()
     conferir_sucesso(confirmar(cliente))
     conferir_liberado(cliente)
@@ -344,8 +364,35 @@ def test_ca02_sem_conseguir_ler_o_boot_id_conta_como_nao_confirmado(
 
     conferir_travado(cliente)
     # "Não lido" igual a "não lido" não pode valer como o mesmo boot.
-    confirmar(cliente)
+    conferir_erro(confirmar(cliente), 503)
+    conferir_erro(ajustar(cliente, AGORA), 503)
+    conferir_erro(voltar(cliente, ULTIMO - timedelta(days=1)), 503)
     conferir_travado(cliente)
+    # Sem confirmação guardada, a volta também não fica: vale o registro acima.
+    assert ler_limites(cliente)[0] == AGORA
+
+
+TIPOS_RECUSADOS = pytest.mark.parametrize(
+    "tipo",
+    ["text/plain", "application/x-www-form-urlencoded", "multipart/form-data", None],
+)
+
+
+@TIPOS_RECUSADOS
+def test_ca02_confirmar_sem_ser_em_json_da_400_e_continua_travado(cliente, tipo):
+    corpo = None if tipo is None else "{}"
+    resposta = cliente.post(
+        "/api/relogio/confirmar", data=corpo, content_type=tipo
+    )
+
+    conferir_erro(resposta, 400)
+    conferir_travado(cliente)
+
+
+def test_ca02_confirmar_devolve_a_mesma_situacao_da_leitura(cliente):
+    resposta = confirmar(cliente)
+
+    assert conferir_situacao(resposta) == ler_relogio(cliente)
 
 
 @pytest.mark.parametrize("valor", [None, "", "lixo", "\x00", "{", "1"])
@@ -479,6 +526,7 @@ def test_ca03_sincronizacao_ilegivel_conta_como_ausente(caminho, cliente, valor)
 
 def test_ca03_sem_historico_vale_a_data_fixa_e_ate_cinco_anos(cliente, hora):
     minima, maxima = ler_limites(cliente)
+    assert minima == DATA_FIXA
     hora["agora"] = SEM_BATERIA
     assert ler_limites(cliente) == [minima, maxima], "a data fixa mudou com o relógio"
 
@@ -492,12 +540,17 @@ def test_ca03_sem_historico_vale_a_data_fixa_e_ate_cinco_anos(cliente, hora):
         assert ler_relogio(cliente)["pode_confirmar"] is pode, agora
 
 
-def test_ca03_registro_anterior_a_data_fixa_nao_baixa_a_minima(caminho, cliente):
-    data_fixa, _ = ler_limites(cliente)
+@pytest.mark.parametrize("origem", [registrar_em, sincronizar_em])
+def test_ca03_com_historico_antigo_os_120_dias_contam_da_data_fixa(
+    caminho, cliente, ajustador, origem
+):
+    origem(caminho, DATA_FIXA - timedelta(days=200))
 
-    registrar_em(caminho, data_fixa - timedelta(days=30))
-
-    assert ler_limites(cliente)[0] == data_fixa
+    maxima = DATA_FIXA + CENTO_E_VINTE_DIAS
+    assert ler_limites(cliente) == [DATA_FIXA, maxima]
+    conferir_erro(ajustar(cliente, maxima + MINUTO), 409)
+    conferir_sucesso(ajustar(cliente, maxima))
+    assert ajustador.chamadas == [[escrever(maxima)]]
 
 
 # --- CA-04: ajuste recusado ----------------------------------------------
@@ -507,33 +560,39 @@ def test_ca03_registro_anterior_a_data_fixa_nao_baixa_a_minima(caminho, cliente)
 @pytest.mark.parametrize(
     "nova",
     [
-        ULTIMO - MINUTO,
-        ULTIMO - timedelta(days=1),
+        DATA_FIXA - MINUTO,
+        DATA_FIXA - timedelta(days=365),
         ULTIMO + CENTO_E_VINTE_DIAS + MINUTO,
         ULTIMO + timedelta(days=365),
     ],
-    ids=["minuto_antes", "vespera", "minuto_depois", "ano_errado"],
+    ids=["minuto_antes", "ano_anterior", "minuto_depois", "ano_errado"],
+)
+@pytest.mark.parametrize(
+    "outros", [{}, {"confirmar_volta": False}, {"confirmar_volta": True}],
+    ids=["sem_campo", "sem_volta", "com_volta"],
 )
 def test_ca04_ajuste_fora_dos_limites_e_recusado_e_o_relogio_nao_muda(
-    caminho, cliente, ajustador, origem, nova
+    caminho, cliente, ajustador, origem, nova, outros
 ):
     origem(caminho, ULTIMO)
 
-    conferir_erro(ajustar(cliente, nova), 409)
+    # `conferir_erro` também garante que não vem `precisa_confirmar`.
+    conferir_erro(ajustar(cliente, nova, **outros), 409)
 
     assert ajustador.chamadas == []
     conferir_travado(cliente)
 
 
-def test_ca04_ajuste_para_o_mesmo_minuto_antes_do_registro_e_recusado(
+def test_ca04_ajuste_para_o_mesmo_minuto_antes_do_registro_pede_confirmacao(
     caminho, cliente, ajustador
 ):
     # O registro foi às 12:00:30; o ajuste para 12:00 vale 12:00:00.
     registrar_em(caminho, ULTIMO + timedelta(seconds=30))
 
-    conferir_erro(ajustar(cliente, ULTIMO), 409)
+    conferir_pede_volta(ajustar(cliente, ULTIMO), ULTIMO + timedelta(seconds=30))
 
     assert ajustador.chamadas == []
+    conferir_travado(cliente)
     conferir_sucesso(ajustar(cliente, ULTIMO + MINUTO))
 
 
@@ -542,8 +601,9 @@ def test_ca04_sem_historico_o_ajuste_respeita_a_data_fixa_e_os_cinco_anos(
 ):
     minima, maxima = ler_limites(cliente)
 
-    conferir_erro(ajustar(cliente, minima - timedelta(days=1)), 409)
-    conferir_erro(ajustar(cliente, maxima + timedelta(days=1)), 409)
+    for pedir in (ajustar, voltar):
+        conferir_erro(pedir(cliente, minima - MINUTO), 409)
+        conferir_erro(pedir(cliente, maxima + timedelta(days=1)), 409)
     assert ajustador.chamadas == []
 
     conferir_sucesso(ajustar(cliente, minima + timedelta(days=1)))
@@ -615,6 +675,37 @@ def test_ca04_corpo_invalido_da_400_e_o_relogio_nao_muda(
     assert ajustador.chamadas == []
 
 
+@TIPOS_RECUSADOS
+def test_ca04_ajustar_sem_ser_em_json_da_400_e_o_relogio_nao_muda(
+    cliente, ajustador, tipo
+):
+    corpo = None if tipo is None else json.dumps({"nova": escrever(AGORA)})
+
+    conferir_erro(
+        cliente.post("/api/relogio/ajustar", data=corpo, content_type=tipo), 400
+    )
+
+    assert ajustador.chamadas == []
+
+
+@pytest.mark.parametrize(
+    "valor", ["true", "", 1, 0, None, [], {}, [True]],
+    ids=["texto", "vazio", "um", "zero", "nulo", "lista", "objeto", "lista_com_sim"],
+)
+@pytest.mark.parametrize(
+    "nova", [AGORA, ULTIMO - timedelta(days=1)], ids=["sem_volta", "volta"]
+)
+def test_ca04_confirmar_volta_que_nao_e_booleano_da_400(
+    caminho, cliente, ajustador, valor, nova
+):
+    registrar_em(caminho, ULTIMO)
+
+    conferir_erro(ajustar(cliente, nova, confirmar_volta=valor), 400)
+
+    assert ajustador.chamadas == []
+    conferir_travado(cliente)
+
+
 # --- CA-05: ajuste válido ------------------------------------------------
 
 
@@ -675,20 +766,30 @@ def test_ca05_ajustar_de_novo_responde_409_e_nao_chama_o_script(cliente, ajustad
     assert len(ajustador.chamadas) == 1
 
 
-def test_ca05_registro_no_futuro_por_engano_ainda_deixa_ajustar(
-    caminho, cliente, hora, ajustador
+def test_ca05_sucesso_devolve_a_situacao_com_a_hora_ja_ajustada(
+    cliente, ajustador, monkeypatch
 ):
-    # O contrato não deixa voltar à data certa, mas o terminal não fica sem saída.
-    engano = ULTIMO + timedelta(days=4 * 365)
-    registrar_em(caminho, engano)
+    rotas = importlib.import_module("refeitorio_terminal.rotas")
+    # O relógio só muda quando o script é chamado, como no aparelho.
+    monkeypatch.setattr(
+        rotas, "agora", lambda: AGORA if ajustador.chamadas else SEM_BATERIA
+    )
 
-    conferir_travado(cliente)
-    assert ler_relogio(cliente)["pode_confirmar"] is False
-    assert ler_limites(cliente) == [engano, engano + CENTO_E_VINTE_DIAS]
-    conferir_sucesso(ajustar(cliente, engano + MINUTO))
+    corpo = conferir_situacao(ajustar(cliente, AGORA))
 
-    assert ajustador.chamadas == [[escrever(engano + MINUTO)]]
-    hora["agora"] = engano + MINUTO
+    conferir_instante(corpo["agora"], AGORA)
+    assert corpo == ler_relogio(cliente)
+
+
+@pytest.mark.parametrize("como_texto", [False, True], ids=["lista", "texto"])
+def test_ca05_ajustar_pela_funcao_vale_para_as_rotas(
+    caminho, cliente, modulo, ajustador, como_texto
+):
+    comando = str(ajustador.caminho) if como_texto else [str(ajustador.caminho)]
+
+    modulo.ajustar(str(caminho), escrever(AGORA), SEM_BATERIA, comando)
+
+    assert ajustador.chamadas == [[escrever(AGORA)]]
     conferir_liberado(cliente)
 
 
@@ -760,15 +861,38 @@ def test_ca06_script_que_nao_existe_responde_503_e_continua_travado(
     conferir_travado(cliente)
 
 
-def test_ca06_script_preso_e_interrompido_pelo_tempo_limite(cliente, ajustador):
-    # O spec não fixa o limite: basta ser bem menor que a espera do script.
-    ajustador.responder("exec sleep 60")
-    inicio = time.monotonic()
+@pytest.mark.parametrize("encerra", [True, False], ids=["encerra", "sem_permissao"])
+def test_ca06_script_preso_responde_503_depois_de_30_segundos(
+    cliente, ajustador, monkeypatch, encerra
+):
+    # Os 30 segundos viram meio: o teste confere o limite pedido, sem esperar.
+    limites = []
+
+    def encurtar(original):
+        def esperar_menos(processo, *argumentos, timeout=None, **opcoes):
+            if timeout is not None:
+                limites.append(timeout)
+                timeout = min(timeout, 0.5)
+            return original(processo, *argumentos, timeout=timeout, **opcoes)
+
+        return esperar_menos
+
+    for nome in ("communicate", "wait"):
+        original = getattr(subprocess.Popen, nome)
+        monkeypatch.setattr(subprocess.Popen, nome, encurtar(original))
+    if not encerra:
+        # O script roda como root, e o Flask não.
+        def recusar(processo, *argumentos):
+            raise PermissionError(1, "falha simulada")
+
+        for nome in ("kill", "terminate", "send_signal"):
+            monkeypatch.setattr(subprocess.Popen, nome, recusar)
+    ajustador.responder("exec sleep 2")
 
     resposta = ajustar(cliente, AGORA)
 
-    assert time.monotonic() - inicio < 50
     conferir_erro(resposta, 503)
+    assert max(limites) == 30
     conferir_travado(cliente)
 
 
@@ -781,10 +905,11 @@ def timedatectl(tmp_path):
 
 
 @pytest.fixture
-def rodar_script(tmp_path, timedatectl):
-    """Roda uma cópia do script em que todo `timedatectl` é o substituto."""
+def abrir_script(tmp_path):
+    """Abre uma cópia do script em que todo `timedatectl` é o substituto."""
+    abertos = []
 
-    def rodar(*argumentos):
+    def abrir(timedatectl, *argumentos):
         assert SCRIPT.is_file(), f"falta criar {SCRIPT.relative_to(PASTA_TERMINAL)}"
         texto = SCRIPT.read_text()
         assert re.match(r"#!/bin/sh\b", texto), "o script não é em sh"
@@ -792,23 +917,43 @@ def rodar_script(tmp_path, timedatectl):
         comandos = re.sub(r"^\s*#.*$", "", texto, flags=re.MULTILINE)
         # Nada mais aqui pode mudar o relógio da máquina que roda os testes.
         proibido = re.search(
-            r"\b(sudo|hwclock|busctl)\b|\bdate\b[^\n]*\s(-\w*s|--set)", comandos
+            r"\b(sudo|hwclock|busctl|systemctl)\b|\bdate\b[^\n]*\s(-\w*s|--set)",
+            comandos,
         )
         assert proibido is None, f"comando proibido no teste: {proibido.group()}"
 
-        copia = tmp_path / "ajustar-relogio"
+        copia = timedatectl.caminho.parent / "ajustar-relogio"
         copia.write_text(
             re.sub(r"[\w./-]*\btimedatectl\b", str(timedatectl.caminho), texto)
         )
         copia.chmod(0o755)
         pasta = tmp_path / "execucao"
         pasta.mkdir(exist_ok=True)
-        resultado = subprocess.run(
+        processo = subprocess.Popen(
             [str(copia), *argumentos], cwd=pasta, stdin=subprocess.DEVNULL,
-            capture_output=True, text=True, timeout=PRAZO,
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
         )
-        assert list(pasta.iterdir()) == [], "o argumento foi executado"
-        return resultado
+        abertos.append(processo)
+        return processo
+
+    yield abrir
+
+    for processo in abertos:
+        if processo.poll() is None:
+            processo.kill()
+        processo.wait(timeout=PRAZO)
+        processo.stderr.close()
+
+
+@pytest.fixture
+def rodar_script(tmp_path, abrir_script, timedatectl):
+    def rodar(*argumentos, com=timedatectl):
+        processo = abrir_script(com, *argumentos)
+        _, erros = processo.communicate(timeout=PRAZO)
+        assert list((tmp_path / "execucao").iterdir()) == [], "o argumento foi executado"
+        return subprocess.CompletedProcess(
+            argumentos, processo.returncode, stderr=erros
+        )
 
     return rodar
 
@@ -932,3 +1077,305 @@ def test_ca07_falha_ao_desligar_a_hora_automatica_sai_com_erro(
     timedatectl.responder('case "$*" in *set-ntp*) exit 1 ;; esac')
 
     assert rodar_script("2027-02-10T07:30").returncode != 0
+
+
+SO_AO_RELIGAR = 'case "$*" in *set-ntp*true|*set-ntp*1|*set-ntp*yes|*set-ntp*on) {} ;; esac'
+
+
+def test_ca07_falha_so_ao_religar_avisa_e_sai_com_0(rodar_script, timedatectl):
+    timedatectl.responder(SO_AO_RELIGAR.format("exit 1"))
+
+    resultado = rodar_script("2027-02-10T07:30")
+
+    # A data já está certa: o terminal pode ser liberado.
+    assert resultado.returncode == 0
+    assert resultado.stderr.strip()
+    assert [comando for comando, *_ in ler_mudancas(timedatectl)][:2] == [
+        "set-ntp", "set-time"
+    ]
+
+
+def test_ca07_falha_no_ajuste_e_ao_religar_sai_com_erro(rodar_script, timedatectl):
+    timedatectl.responder(
+        'case "$*" in *set-time*) exit 1 ;; esac\n' + SO_AO_RELIGAR.format("exit 1")
+    )
+
+    assert rodar_script("2027-02-10T07:30").returncode != 0
+
+
+def test_ca07_cada_chamada_presa_e_interrompida_em_5_segundos(rodar_script, tmp_path):
+    # Ao mesmo tempo, para esperar os 5 segundos uma vez só.
+    corpos = {
+        "ajuste_preso": 'case "$*" in *set-time*) exec sleep 60 ;; esac',
+        "religar_preso": SO_AO_RELIGAR.format("exec sleep 60"),
+        "ajuste_lento": 'case "$*" in *set-time*) sleep 3 ;; esac',
+    }
+    falsos = {
+        nome: Substituto(tmp_path / nome, "timedatectl", corpo)
+        for nome, corpo in corpos.items()
+    }
+    with ThreadPoolExecutor() as executor:
+        # O prazo de `rodar_script` falha se a chamada não for interrompida.
+        pedidos = {
+            nome: executor.submit(rodar_script, "2027-02-10T07:30", com=falso)
+            for nome, falso in falsos.items()
+        }
+        resultados = {nome: pedido.result() for nome, pedido in pedidos.items()}
+
+    assert resultados["ajuste_preso"].returncode != 0
+    conferir_ntp(ler_mudancas(falsos["ajuste_preso"])[-1], True)
+    assert resultados["religar_preso"].returncode == 0
+    assert resultados["religar_preso"].stderr.strip()
+    assert resultados["ajuste_lento"].returncode == 0
+
+
+@pytest.mark.parametrize("sinal", [signal.SIGTERM, signal.SIGHUP])
+def test_ca07_interrompido_no_meio_religa_a_hora_automatica_antes_de_sair(
+    abrir_script, timedatectl, tmp_path, sinal
+):
+    timedatectl.responder('case "$*" in *set-time*) exec sleep 1 ;; esac')
+    processo = abrir_script(timedatectl, "2027-02-10T07:30")
+    sem_saida = tmp_path / "sem-saida.log"
+    sem_saida.touch()
+    esperar(
+        lambda: len(ler_mudancas(timedatectl)) == 2, processo, sem_saida,
+        "chamar o set-time",
+    )
+
+    processo.send_signal(sinal)
+    processo.wait(timeout=PRAZO)
+
+    mudancas = ler_mudancas(timedatectl)
+    conferir_ntp(mudancas[0], False)
+    conferir_ntp(mudancas[-1], True)
+
+
+# --- CA-09: voltar a data ------------------------------------------------
+
+ENGANO = ULTIMO + timedelta(days=60)
+CERTA = ULTIMO + timedelta(days=1)
+
+
+@pytest.fixture
+def enganado(caminho, cliente, hora):
+    """Um registro de antes, dois na data adiantada e o aparelho religado."""
+    registrar_em(caminho, ULTIMO, enviado=1)
+    registrar_em(caminho, ENGANO - timedelta(days=1), vai_comer=0)
+    registrar_em(caminho, ENGANO, enviado=1)
+    hora["agora"] = SEM_BATERIA
+    return cliente
+
+
+def religar(boot, hora, agora):
+    boot["id"] = f"religado-em-{agora.isoformat()}"
+    hora["agora"] = agora
+
+
+@pytest.mark.parametrize("outros", [{}, {"confirmar_volta": False}])
+@pytest.mark.parametrize("origem", [registrar_em, sincronizar_em])
+def test_ca09_voltar_sem_confirmar_diz_ate_que_dia_e_nao_muda_o_relogio(
+    caminho, cliente, ajustador, origem, outros
+):
+    origem(caminho, ENGANO)
+
+    for nova in (ENGANO - MINUTO, CERTA, DATA_FIXA):
+        conferir_pede_volta(ajustar(cliente, nova, **outros), ENGANO)
+
+    assert ajustador.chamadas == []
+    conferir_travado(cliente)
+    # O aviso sozinho não guarda nada.
+    assert ler_limites(cliente) == [ENGANO, ENGANO + CENTO_E_VINTE_DIAS]
+
+
+@pytest.mark.parametrize("nova", [ENGANO - MINUTO, CERTA, DATA_FIXA])
+@pytest.mark.parametrize("origem", [registrar_em, sincronizar_em])
+def test_ca09_voltar_confirmando_ajusta_libera_e_muda_so_a_minima(
+    caminho, cliente, hora, ajustador, origem, nova
+):
+    origem(caminho, ENGANO)
+
+    conferir_sucesso(voltar(cliente, nova))
+
+    assert ajustador.chamadas == [[escrever(nova)]]
+    # A máxima continua contando tudo.
+    assert ler_limites(cliente) == [nova, ENGANO + CENTO_E_VINTE_DIAS]
+    hora["agora"] = nova + MINUTO
+    conferir_liberado(cliente)
+
+
+def test_ca09_voltar_nao_apaga_nem_altera_registro_ou_sincronizacao(
+    caminho, enganado
+):
+    sincronizar_em(caminho, ENGANO)
+    antes = ler_registros(caminho)
+
+    conferir_pede_volta(ajustar(enganado, CERTA), ENGANO)
+    conferir_sucesso(voltar(enganado, CERTA))
+
+    assert ler_registros(caminho) == antes
+    assert consultar(
+        caminho, "SELECT valor FROM configuracao WHERE chave = 'ultima_sincronizacao'"
+    ) == [(ENGANO.isoformat(),)]
+
+
+def test_ca09_confirmar_volta_sem_haver_volta_nao_muda_a_minima(caminho, cliente):
+    registrar_em(caminho, ULTIMO)
+
+    conferir_sucesso(voltar(cliente, ULTIMO + timedelta(days=5)))
+
+    assert ler_limites(cliente) == [ULTIMO, ULTIMO + CENTO_E_VINTE_DIAS]
+
+
+def test_ca09_voltar_pela_funcao_exige_confirmar(caminho, enganado, modulo, ajustador):
+    pedido = (
+        str(caminho), escrever(CERTA), SEM_BATERIA, [str(ajustador.caminho)]
+    )
+
+    with pytest.raises(Exception) as erro:
+        modulo.ajustar(*pedido)
+    assert erro.type.__module__ == "refeitorio_terminal.excecoes"
+    assert ajustador.chamadas == []
+
+    modulo.ajustar(*pedido, confirmar_volta=True)
+    assert ajustador.chamadas == [[escrever(CERTA)]]
+    assert ler_limites(enganado)[0] == CERTA
+
+
+# --- CA-10: depois da volta ----------------------------------------------
+
+
+def test_ca10_no_dia_seguinte_esta_certo_aparece(enganado, ligar, boot, hora):
+    conferir_sucesso(voltar(enganado, CERTA))
+    religar(boot, hora, CERTA + timedelta(days=1))
+    cliente = ligar()
+
+    corpo = ler_relogio(cliente)
+    assert (corpo["confirmado"], corpo["pode_confirmar"]) == (False, True)
+    conferir_sucesso(confirmar(cliente))
+
+    conferir_liberado(cliente)
+
+
+def test_ca10_antes_da_data_aceita_continua_sem_esta_certo(
+    enganado, ligar, boot, hora
+):
+    conferir_sucesso(voltar(enganado, CERTA))
+    religar(boot, hora, CERTA - SEGUNDO)
+    cliente = ligar()
+
+    assert ler_relogio(cliente)["pode_confirmar"] is False
+    conferir_erro(confirmar(cliente), 409)
+    conferir_pede_volta(ajustar(cliente, CERTA - MINUTO), CERTA)
+
+
+def test_ca10_volta_com_script_falho_nao_e_guardada(
+    enganado, ligar, boot, hora, ajustador
+):
+    ajustador.responder("exit 1")
+    conferir_erro(voltar(enganado, CERTA), 503)
+    conferir_travado(enganado)
+
+    assert ler_limites(enganado) == [ENGANO, ENGANO + CENTO_E_VINTE_DIAS]
+    religar(boot, hora, CERTA + timedelta(days=1))
+    cliente = ligar()
+    assert ler_relogio(cliente)["pode_confirmar"] is False
+    ajustador.responder("exit 0")
+    conferir_pede_volta(ajustar(cliente, CERTA), ENGANO)
+    conferir_sucesso(voltar(cliente, CERTA))
+
+
+def test_ca10_volta_nao_fica_se_a_confirmacao_nao_for_gravada(caminho, enganado):
+    for operacao in ("INSERT", "UPDATE"):
+        executar(
+            caminho,
+            f"CREATE TRIGGER falha_{operacao} AFTER {operacao} ON configuracao "
+            "WHEN NEW.chave = 'relogio_confirmado' "
+            "BEGIN SELECT RAISE(FAIL, 'falha simulada'); END",
+        )
+
+    conferir_erro(voltar(enganado, CERTA), 503)
+
+    conferir_travado(enganado)
+    assert ler_limites(enganado)[0] == ENGANO
+
+
+def test_ca10_registro_novo_depois_da_volta_nao_traz_o_aviso_de_novo(
+    enganado, ligar, boot, hora
+):
+    conferir_sucesso(voltar(enganado, CERTA))
+    novo = CERTA + timedelta(hours=1)
+    hora["agora"] = novo
+    conferir_liberado(enganado)
+    religar(boot, hora, CERTA + timedelta(days=1))
+    cliente = ligar()
+
+    # O spec não diz se este registro, anterior ao engano, já sobe a mínima.
+    minima, maxima = ler_limites(cliente)
+    assert minima in (CERTA, novo)
+    assert maxima == ENGANO + CENTO_E_VINTE_DIAS
+    conferir_sucesso(confirmar(cliente))
+
+
+def test_ca10_registro_posterior_ao_engano_volta_a_contar(
+    caminho, enganado, ligar, boot, hora
+):
+    conferir_sucesso(voltar(enganado, CERTA))
+    novo = ENGANO + timedelta(days=2)
+    registrar_em(caminho, novo)
+    religar(boot, hora, novo - timedelta(days=1))
+    cliente = ligar()
+
+    assert ler_limites(cliente) == [novo, novo + CENTO_E_VINTE_DIAS]
+    assert ler_relogio(cliente)["pode_confirmar"] is False
+
+
+def test_ca10_segundo_engano_e_segunda_volta(caminho, enganado, ligar, boot, hora):
+    conferir_sucesso(voltar(enganado, CERTA))
+    outro_engano = ENGANO + timedelta(days=30)
+    registrar_em(caminho, outro_engano)
+    outra_certa = CERTA + timedelta(days=3)
+    religar(boot, hora, outra_certa)
+    cliente = ligar()
+
+    conferir_pede_volta(ajustar(cliente, outra_certa), outro_engano)
+    conferir_sucesso(voltar(cliente, outra_certa))
+
+    limites = [outra_certa, outro_engano + CENTO_E_VINTE_DIAS]
+    assert ler_limites(cliente) == limites
+    religar(boot, hora, outra_certa + timedelta(days=1))
+    assert ler_limites(ligar()) == limites
+    conferir_sucesso(confirmar(cliente))
+
+
+def test_ca10_voltar_mais_ainda_mantem_o_primeiro_engano_de_fora(
+    enganado, ligar, boot, hora
+):
+    conferir_sucesso(voltar(enganado, CERTA))
+    religar(boot, hora, SEM_BATERIA)
+    cliente = ligar()
+    mais_cedo = ULTIMO - timedelta(days=10)
+
+    conferir_pede_volta(ajustar(cliente, mais_cedo), CERTA)
+    conferir_sucesso(voltar(cliente, mais_cedo))
+
+    assert ler_limites(cliente) == [mais_cedo, ENGANO + CENTO_E_VINTE_DIAS]
+
+
+@pytest.mark.parametrize(
+    ("registro", "sincronizacao"),
+    [(ENGANO, ULTIMO), (ULTIMO, ENGANO), (ENGANO, ENGANO - timedelta(days=1))],
+    ids=["so_o_registro", "so_a_sincronizacao", "os_dois"],
+)
+def test_ca10_volta_vale_para_o_registro_e_para_a_sincronizacao(
+    caminho, cliente, ligar, boot, hora, registro, sincronizacao
+):
+    registrar_em(caminho, registro)
+    sincronizar_em(caminho, sincronizacao)
+
+    conferir_pede_volta(ajustar(cliente, CERTA), ENGANO)
+    conferir_sucesso(voltar(cliente, CERTA))
+
+    religar(boot, hora, CERTA + timedelta(days=1))
+    cliente = ligar()
+    assert ler_limites(cliente) == [CERTA, ENGANO + CENTO_E_VINTE_DIAS]
+    conferir_sucesso(confirmar(cliente))

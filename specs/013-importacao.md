@@ -15,12 +15,24 @@ A pessoa escolhe modelo, curso, turma e arquivo, vê o que vai mudar e só entã
 - `cadastros.services.calcular_previa(turma, planilha)`: não grava nada. Cada aluno fica em uma categoria só, nesta prioridade: `novos`, `de_outra_turma`, `reativados`, `atualizados` (só o nome), `sem_mudanca`. À parte, `inativados`: ativos nesta turma que não vieram. Traz também `alerta_inativos` e `assinatura`, um resumo do que vai mudar.
 - `alerta_inativos`: verdadeiro quando os inativados passam de 30% dos ativos atuais da turma. Exatamente 30% não alerta.
 - `cadastros.services.importar(turma, planilha, modelo, usuario, assinatura, confirmou_inativos=False)`: recalcula e grava numa transação só, com a turma travada. Se a assinatura mudou desde a prévia, nada é gravado e a prévia nova aparece. Com alerta e sem a segunda confirmação, é recusado.
-- Matrícula só com letras é recusada, como no spec 011. Duas que só diferem em maiúsculas são a mesma: repetida dentro da planilha, é recusada; igual a uma do banco, é o mesmo aluno, e a matrícula gravada não muda.
+- A matrícula da planilha segue a regra de `validar_matricula`, do spec 011: símbolo, letra com acento ou fora do ASCII e só letras são recusados, com o número da linha. O nome segue `validar_nome_de_aluno`. Duas matrículas que só diferem em maiúsculas são a mesma: repetida dentro da planilha, é recusada; igual a uma do banco, é o mesmo aluno, e a matrícula gravada não muda.
 - `totais` só guarda números. Incluir e reativar aluno travam a turma, como no spec 011.
 - Grava `Importacao` com os totais. Importar de novo a mesma planilha não muda nenhum aluno.
 - Se o modelo trouxer a turma e ela for diferente da escolhida, recusa tudo.
 - O arquivo não é gravado em disco. Entre a prévia e a confirmação, só matrícula e nome ficam na sessão, no banco, por até 30 minutos, e saem ao confirmar ou cancelar.
+- A importação não conta com erro do banco no uso normal, como tentar incluir matrícula que já existe: o PostgreSQL registra os valores no log dele. Erro do banco fica só para a disputa entre duas gravações.
 - A tela orienta a importar do último ano para o primeiro na virada do ano.
+
+### Nomes e formatos
+
+- Cada categoria da prévia, e `inativados`, é uma lista de itens com `matricula` e `nome`. As chaves de `totais` são os nomes dessas seis listas.
+- `assinatura` é um texto. Cobre a turma e tudo o que a prévia mostra, inclusive a turma de onde o aluno vem.
+- `importar` devolve a `Importacao`. Problema da planilha, inclusive a turma diferente, é `PlanilhaInvalida`, nas duas funções. Cada erro de linha começa com `Linha N: ` e não cita o conteúdo. As outras recusas são `RegraDeCadastro`: turma inativa, assinatura que não confere, falta da segunda confirmação e disputa perdida.
+- Campos do envio: `modelo`, `curso`, `turma` e `planilha`. Turma que não é do curso escolhido é recusada. Aceito, leva a `/alunos/importar/previa/`; recusado, a mesma tela mostra os erros.
+- Campos da prévia: `acao` (`confirmar` ou `cancelar`; outro valor não grava nada), `assinatura` e a caixa `confirmou_inativos`, que só aparece com alerta. Confirmar e cancelar levam a `/alunos/`. Na recusa, a prévia atual aparece.
+- Sem prévia, ou com ela vencida, `/alunos/importar/previa/` leva a `/alunos/importar/`. Os 30 minutos contam do envio, por `django.utils.timezone.now`, e nada os renova. A prévia vencida sai da sessão quando a pessoa abre uma das duas telas.
+- `/alunos/` ganha o link para a importação, como em `3-alunos.png`.
+- O arquivo não vai para o disco nem quando passa do limite de memória do Django (2,5 MB). A conferência do CSRF continua valendo no envio.
 
 ## Critérios de aceite
 
@@ -40,7 +52,7 @@ A pessoa escolhe modelo, curso, turma e arquivo, vê o que vai mudar e só entã
 ## Arquivos
 
 - Criar: templates, testes
-- Alterar: `servidor/cadastros/services.py`, `servidor/cadastros/views.py`, `servidor/cadastros/urls.py`, `servidor/cadastros/forms.py`
+- Alterar: `servidor/cadastros/services.py`, `servidor/cadastros/views.py`, `servidor/cadastros/urls.py`, `servidor/cadastros/forms.py`, `servidor/templates/cadastros/alunos.html`
 
 ## Fora deste spec
 

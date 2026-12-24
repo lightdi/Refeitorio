@@ -1,0 +1,138 @@
+# Regras de negócio e dados
+
+## Modelo do servidor
+
+| Entidade | Campos principais | Restrição |
+|---|---|---|
+| Refeitorio | nome, ativo | nome único |
+| Curso | nome, ativo | nome único |
+| Turma | curso, nome, ordem, ativa | curso + nome único |
+| Aluno | matricula (texto), nome, turma, ativo | matricula é a chave primária |
+| Foto | arquivo, descricao | reduzir no envio para até 800 px de largura |
+| Item | nome, principal (sim/não) | nome único, sem diferenciar maiúsculas |
+| Cardapio | data, refeicao, foto (opcional), itens em ordem | data + refeicao único |
+| Terminal | nome, refeitorio, hash do token, ativo, ultima_sincronizacao | |
+| Registro | id (UUID), aluno, turma, refeitorio, data, refeicao, tipo, vai_comer, registrado_em, recebido_em, terminal | aluno + data + refeicao + tipo único |
+| Importacao | turma, usuario, quando, totais | não guarda a planilha |
+
+- `refeicao`: `cafe`, `almoco` ou `janta`. A tela usa só `almoco` por enquanto.
+- `tipo`: `presenca` ou `intencao`. Só `presenca` é usado agora.
+- `Registro.turma` é copiada do aluno na hora do registro. Assim o histórico não muda quando ele troca de turma.
+- `Registro.refeitorio` vem do terminal que fez o registro, identificado pelo token.
+- `Item.principal` marca carne, frango e afins. O relatório de cardápio e adesão depende disso. Um cardápio pode ter mais de um item principal, como "Carne suína / Frango assado".
+- A foto é só ilustrativa. O que importa é a lista de itens.
+
+## Registro do aluno
+
+- Sem registro no dia: aluno pendente, no topo da lista, em ordem alfabética.
+- `vai_comer` verdadeiro: "Vai almoçar". Falso: "Não vai".
+- Trocar atualiza o mesmo registro e muda `registrado_em`. Não cria outro.
+- Pendente não é o mesmo que "Não vai". Os relatórios precisam separar os dois.
+
+## Importação da planilha
+
+1. O usuário escolhe curso, turma e arquivo (`.xlsx` ou `.xls`).
+2. O sistema acha as colunas pelo cabeçalho, sem depender da posição, de acento ou de maiúsculas.
+3. Se a planilha trouxer a turma e ela for diferente da escolhida, a importação é recusada inteira.
+4. O sistema mostra a prévia: novos, atualizados, vindos de outra turma, reativados e os que ficarão inativos.
+5. Se mais de 30% da turma for ficar inativa, a prévia mostra um alerta e pede uma segunda confirmação.
+6. Ao confirmar, tudo é gravado numa transação só. Se der erro, nada muda.
+
+Regras por matrícula:
+
+- Já existe: atualiza nome e turma, e reativa se estiver inativo.
+- Não existe: cria.
+- Está ativo nesta turma no banco e não veio na planilha: fica inativo.
+- Repetida ou vazia na planilha: aponta a linha e recusa.
+
+Leia a matrícula sempre como texto. O Excel pode transformar em número e perder zeros à esquerda.
+
+## Sincronização
+
+Uma chamada só, iniciada pelo terminal: `POST /api/v1/sincronizar`, com o token no cabeçalho.
+
+Envio:
+
+```json
+{
+  "versao_dados": "hash do último pacote recebido",
+  "registros": [
+    {
+      "id": "uuid",
+      "matricula": "202510008",
+      "turma_id": 12,
+      "data": "2027-02-10",
+      "refeicao": "almoco",
+      "tipo": "presenca",
+      "vai_comer": true,
+      "registrado_em": "2027-02-10T11:42:07-03:00"
+    }
+  ]
+}
+```
+
+Resposta:
+
+```json
+{
+  "agora": "2027-02-10T11:45:00-03:00",
+  "aceitos": ["uuid"],
+  "recusados": [{"id": "uuid", "motivo": "matricula desconhecida"}],
+  "versao_dados": "hash atual",
+  "dados": null
+}
+```
+
+- `dados` vem vazio se a versão não mudou. Se mudou, traz o pacote inteiro: cursos, turmas, alunos ativos e cardápios de hoje até 14 dias à frente. São poucas centenas de alunos, e mandar tudo evita controlar alteração por alteração.
+- O terminal troca os dados locais numa transação. Se o pacote vier incompleto, mantém o antigo.
+- As fotos são baixadas à parte, só as que faltam.
+- O servidor aceita o mesmo registro várias vezes sem duplicar. Em conflito, vale o maior `registrado_em`, e o refeitório passa a ser o desse registro.
+- O terminal só marca como enviado se o registro não mudou desde o envio. Senão, perde a troca feita durante a chamada.
+- Recusado fica guardado e aparece no log. Nunca é apagado em silêncio.
+- Sem rede, a rotina tenta de novo no próximo ciclo. O aluno não vê erro.
+- A primeira sincronização roda ao ligar. O TV Box costuma ser desligado logo após o almoço.
+
+## Banco local do terminal
+
+- SQLite com `journal_mode=WAL` e `synchronous=FULL`, porque alguém pode puxar da tomada.
+- Guarda também o último curso e a última turma escolhidos.
+- Registros já enviados podem ser apagados do terminal depois de 30 dias.
+
+## Relógio do terminal
+
+Veja "Data e hora ao ligar", no `INTENT.md`.
+
+## Quiosque
+
+- Serviços do systemd para o Flask e para a rotina de sincronização, com reinício automático.
+- Login automático e Chromium em modo quiosque apontando para `http://localhost`.
+- O Flask escuta só em `127.0.0.1`.
+- Desative proteção de tela, suspensão, menu de contexto e aviso de restaurar sessão.
+
+## Relatórios
+
+Todos têm filtro de período, refeição, refeitório, curso e turma, gráfico, tabela e exportação para Excel.
+
+| Relatório | Cálculo |
+|---|---|
+| Refeições por dia, semana e mês | Registros com `vai_comer` verdadeiro |
+| Dias de maior e menor movimento | Média de refeições por dia da semana |
+| Refeições por refeitório | Total e participação de cada um, e quais cursos comem em cada um |
+| Refeições por curso | Total e participação de cada curso |
+| Média por aluno | Refeições no período ÷ alunos que comeram ao menos uma vez |
+| Adesão por turma | Refeições ÷ (alunos ativos × dias com refeição), em % |
+| Alunos que quase nunca almoçam | Menos de 20% dos dias com refeição. O limite é configurável |
+| Cardápio e adesão | Média de refeições nos dias de cada item principal, com a quantidade de dias |
+| Horário de pico | Registros por faixa de 10 minutos |
+
+- "Dia com refeição" é o que teve ao menos um registro. Feriado e recesso não entram na média.
+- A adesão usa os alunos ativos de hoje, então é aproximada para períodos antigos. Diga isso na tela.
+- Com o filtro de refeitório, a adesão não é calculada, porque nenhum aluno pertence a um refeitório.
+- No cardápio e adesão, mostre sempre o número de dias. Um prato servido duas vezes não prova preferência, e o dia da semana também influencia.
+- O relatório por aluno é restrito e serve para acompanhamento, não para punição.
+
+## Publicação
+
+- Docker Compose com Django, PostgreSQL e um proxy com HTTPS automático.
+- Backup diário do PostgreSQL, copiado para fora da VPS. Teste a restauração antes do piloto.
+- O superusuário é criado na instalação, por comando, sem senha padrão no código.

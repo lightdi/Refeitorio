@@ -13,7 +13,7 @@
 | Cardapio | data, refeicao, foto (opcional), itens em ordem | data + refeicao único |
 | Terminal | nome, refeitorio, hash do token, ativo, ultima_sincronizacao | |
 | Registro | id (UUID), aluno, turma, refeitorio, data, refeicao, tipo, vai_comer, registrado_em, recebido_em, terminal | aluno + data + refeicao + tipo único |
-| Importacao | turma, usuario, quando, totais | não guarda a planilha |
+| Importacao | turma, modelo, usuario, quando, totais | não guarda a planilha |
 
 - `refeicao`: `cafe`, `almoco` ou `janta`. A tela usa só `almoco` por enquanto.
 - `tipo`: `presenca` ou `intencao`. Só `presenca` é usado agora.
@@ -25,15 +25,15 @@
 ## Registro do aluno
 
 - Sem registro no dia: aluno pendente, no topo da lista, em ordem alfabética.
-- `vai_comer` verdadeiro: "Vai almoçar". Falso: "Não vai".
-- Trocar atualiza o mesmo registro e muda `registrado_em`. Não cria outro.
-- Pendente não é o mesmo que "Não vai". Os relatórios precisam separar os dois.
+- `vai_comer` verdadeiro: vai almoçar. Falso: registro desfeito. Quem desfez volta a ser pendente.
+- Desfazer, ou registrar de novo, atualiza o mesmo registro e muda `registrado_em`. Não cria outro nem apaga, porque ele já pode ter ido para o servidor.
+- Nos relatórios, desfeito conta como sem registro.
 
 ## Importação da planilha
 
-1. O usuário escolhe curso, turma e arquivo (`.xlsx` ou `.xls`).
-2. O sistema acha as colunas pelo cabeçalho, sem depender da posição, de acento ou de maiúsculas.
-3. Se a planilha trouxer a turma e ela for diferente da escolhida, a importação é recusada inteira.
+1. O usuário escolhe o modelo da planilha, o curso, a turma e o arquivo (`.xlsx` ou `.xls`).
+2. O sistema acha as colunas pelo cabeçalho do modelo escolhido, sem depender da posição, de acento ou de maiúsculas.
+3. A turma é a escolhida na tela. Se o modelo trouxer a turma e ela for diferente da escolhida, a importação é recusada inteira.
 4. O sistema mostra a prévia: novos, atualizados, vindos de outra turma, reativados e os que ficarão inativos.
 5. Se mais de 30% da turma for ficar inativa, a prévia mostra um alerta e pede uma segunda confirmação.
 6. Ao confirmar, tudo é gravado numa transação só. Se der erro, nada muda.
@@ -46,6 +46,16 @@ Regras por matrícula:
 - Repetida ou vazia na planilha: aponta a linha e recusa.
 
 Leia a matrícula sempre como texto. O Excel pode transformar em número e perder zeros à esquerda.
+
+### Modelos de planilha
+
+A tela tem uma lista "Modelo da planilha". Cada modelo diz quais cabeçalhos procurar e entrega sempre a mesma coisa: matrícula, nome e, se houver, turma. O resto da importação não sabe qual modelo foi usado. Os modelos ficam no código, cada um com teste. Se faltar uma coluna obrigatória, a importação é recusada e a mensagem diz qual.
+
+| Modelo | Formato | Colunas usadas | Colunas ignoradas | Traz a turma? |
+|---|---|---|---|---|
+| Relatório de e-mails (Google Classroom), o padrão | `.xls`, uma aba, cabeçalho na linha 1 | `Matricula`, `Nome` | `#`, `E-mail do Google Classroom` | Não |
+
+No arquivo de exemplo, todas as células são texto, a matrícula tem 12 dígitos e os nomes não estão em ordem alfabética. O e-mail nunca é gravado nem mostrado.
 
 ## Sincronização
 
@@ -131,7 +141,7 @@ Todos têm filtro de período, refeição, refeitório, curso e turma, gráfico,
 | Cardápio e adesão | Média de refeições nos dias de cada item principal, com a quantidade de dias |
 | Horário de pico | Registros por faixa de 10 minutos |
 
-- "Dia com refeição" é o que teve ao menos um registro. Feriado e recesso não entram na média.
+- "Dia com refeição" é o que teve ao menos um registro com `vai_comer` verdadeiro. Feriado e recesso não entram na média.
 - A adesão usa os alunos ativos de hoje, então é aproximada para períodos antigos. Diga isso na tela.
 - Com o filtro de refeitório, a adesão não é calculada, porque nenhum aluno pertence a um refeitório.
 - No cardápio e adesão, mostre sempre o número de dias. Um prato servido duas vezes não prova preferência, e o dia da semana também influencia.

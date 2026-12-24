@@ -29,3 +29,8 @@ Todos os números, nomes e matrículas são fictícios. Não use nenhum deles co
 - Exportar para Excel, enviar foto, trocar de semana e copiar a semana: os botões existem, mas não fazem nada.
 - Escolha do período nos relatórios.
 - Segunda confirmação quando mais de 30% da turma ficaria inativa.
+
+## O que mudou depois das imagens
+
+- No painel, o cartão "Marcaram que não vão" sai, porque o botão "Não" deixou de existir.
+- Na importação, entra a lista "Modelo da planilha" e a orientação de importar do último ano para o primeiro.

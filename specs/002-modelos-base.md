@@ -1,7 +1,7 @@
 # 002: usuário e cadastros básicos
 
 - **Fase:** 0
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 001
 - **Pode ser paralelo com:** 005
 

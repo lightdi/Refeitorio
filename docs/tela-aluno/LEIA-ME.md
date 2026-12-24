@@ -13,12 +13,12 @@ Desenhada para 1366 × 768. Precisa se ajustar a outras resoluções de monitor 
 | Elemento | Valor |
 |---|---|
 | Verde principal | `#186B2E` |
-| Vermelho, só no "Não" | `#B3161B` |
+| Vermelho, só na confirmação de "Desfazer" | `#B3161B` |
 | Fundo | `#F3F6F4` |
 | Linha de quem já registrou | `#E4EAE6`, texto `#55605A` |
 | Fundo do cardápio | `#FFF9E6` |
 | Altura da linha do aluno | 80 px, com 10 px entre linhas |
-| Botões "Não" e "Almoçar" | 116 × 60 px |
+| Botão "Almoçar" | 116 × 60 px |
 | Barra de rolagem | 52 px de largura, botões de 72 px de altura |
 | Passo de cada clique na rolagem | 5 alunos |
 | Painel do cardápio | 360 px de largura |
@@ -33,3 +33,11 @@ A fonte é Open Sans. Sirva o arquivo localmente, porque o terminal funciona sem
 - Guardar o último curso e a última turma depois de reiniciar.
 
 O aviso "Registrado" some sozinho depois de 1,6 segundo.
+
+## O que mudou depois das imagens
+
+As imagens e o protótipo ainda mostram a versão antiga. Vale o que está aqui:
+
+- O botão "Não" saiu. Fica só "Almoçar".
+- "Trocar" virou "Desfazer", com a confirmação "Desfazer o registro de hoje?".
+- A matrícula aparece só com os 4 últimos dígitos.

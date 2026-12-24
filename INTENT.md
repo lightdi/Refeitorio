@@ -14,7 +14,7 @@ O registro não dá benefício nem bloqueia ninguém. Por isso o aluno não faz 
 
 | Quem | O que faz |
 |---|---|
-| Aluno | Marca se vai almoçar ou não, no terminal da fila |
+| Aluno | Marca que vai almoçar, no terminal da fila |
 | Perfil Cardápio (provavelmente a nutricionista) | Cadastra itens, fotos e cardápios |
 | Perfil Alunos (setor pedagógico ou administrativo) | Cadastra cursos e turmas, importa planilhas |
 | Superusuário | Criado na instalação. Cadastra os outros usuários e os terminais |
@@ -36,10 +36,10 @@ O campus tem dois refeitórios, a 17 km um do outro: **Sede** e **São Gonçalo*
 
 - Visual aprovado em `docs/tela-aluno/`: barra verde "Refeitório Estudantil", escolha de curso e de turma, lista à esquerda, barra de rolagem com botões e cardápio do dia fixo à direita.
 - A tela abre no último curso e na última turma usados.
-- Cada aluno aparece com nome, matrícula e os botões "Não" e "Almoçar".
-- Os dois botões abrem uma confirmação com o nome bem grande. Ela fecha sozinha depois de 10 segundos, sem gravar nada.
+- Cada aluno aparece com nome, os 4 últimos dígitos da matrícula e o botão "Almoçar". Não há botão "Não": quem não vai comer não está na fila.
+- "Almoçar" e "Desfazer" abrem uma confirmação com o nome bem grande. Ela fecha sozinha depois de 10 segundos, sem gravar nada.
 - Depois de confirmar, aparece "Registrado", a turma continua a mesma e a lista volta para o topo.
-- Quem já registrou desce para o fim da lista, apagado, com o botão "Trocar".
+- Quem já registrou desce para o fim da lista, apagado, com o botão "Desfazer". Quem desfaz volta a ficar pendente.
 - A refeição em vigor aparece bem visível. Por enquanto é sempre almoço, o dia todo.
 - Dia sem cardápio mostra "Cardápio não cadastrado" e o registro continua funcionando.
 
@@ -63,7 +63,7 @@ Para implementar: o Flask não muda a hora sozinho. Ele chama um script próprio
 
 - Telas de referência em `docs/administrativo/`.
 - Cadastro de refeitórios, cursos, turmas, usuários e terminais.
-- Importação de alunos por planilha do SUAP, uma por turma, com prévia antes de gravar.
+- Importação de alunos por planilha, uma por turma, com escolha do modelo da planilha e prévia antes de gravar.
 - Cadastro de cardápio para café, almoço e janta, escolhendo uma foto existente ou enviando uma nova.
 - Relatórios com gráficos e exportação para Excel.
 
@@ -88,7 +88,7 @@ Para implementar: o Flask não muda a hora sozinho. Ele chama um script próprio
 3. Puxar o TV Box da tomada logo depois do aviso "Registrado" não perde o registro.
 4. O TV Box liga e abre a tela do aluno sozinho, sem teclado.
 5. Importar a mesma planilha duas vezes não muda nada na segunda vez.
-6. Planilha com turma diferente da selecionada é recusada, com mensagem clara.
+6. A turma é a escolhida na tela. Se o modelo da planilha trouxer a turma e ela for diferente, a importação é recusada, com mensagem clara.
 7. Aluno que sai da turma some do terminal e continua no histórico.
 8. O perfil Cardápio não consegue importar alunos, e o perfil Alunos não consegue mudar cardápio, nem digitando o endereço direto.
 9. Os números dos relatórios batem com uma contagem manual feita sobre dados de teste.
@@ -118,17 +118,19 @@ O TV Box entra cedo, na fase 2, porque é o maior risco técnico do projeto.
 
 Pergunte ao responsável antes de implementar qualquer uma destas:
 
-1. Quais são as colunas exatas da planilha do SUAP? É preciso um arquivo de exemplo com nomes trocados.
+1. **Respondida.** O primeiro modelo de planilha está em `docs/regras-e-dados.md`, em "Modelos de planilha". Outros virão, e a tela tem uma lista para escolher.
 2. Qual é a lista completa de cursos e turmas? Já citados: Informática, Agropecuária, Agroindústria, Meio Ambiente e Educação Física.
 3. Quais serão os horários exatos de café, almoço e janta? Só se sabe que o almoço vai das 11h até umas 13h ou 14h. E quantos almoços saem por dia em cada refeitório?
 4. Quem vê os relatórios? Suposição atual: os dois perfis veem os totais, e só o perfil Alunos e o superusuário veem dados por aluno.
 5. Qual VPS e qual endereço serão usados?
 6. Por quanto tempo guardar os registros individuais? Vale consultar o encarregado de dados do instituto.
 7. **Fase 2.** Qual é o modelo do TV Box, a memória e a versão do Armbian? Suposição atual: Python 3.11 ou mais novo.
-8. **Fase 1.** Na virada do ano, quase toda turma vai passar de 30% de inativos, e o alerta perde o valor. Sugestão: importar do último ano para o primeiro, ou criar um modo próprio.
-9. **Fase 1.** A planilha pode trazer a matrícula como número, já sem os zeros à esquerda. Alguma matrícula do campus começa com zero?
-10. **Fase 2.** O botão "Não" faz sentido na fila, onde só está quem vai comer? Sugestão: deixar só "Almoçar" e uma opção de desfazer.
-11. **Fase 2.** Nome completo e matrícula de menores ficam visíveis a quem passar pela fila. Sugestão: mostrar só o final da matrícula.
+8. **Respondida.** Na virada do ano, importar do último ano para o primeiro. Assim quem passou de ano já saiu da turma antiga quando ela é importada, e o alerta de 30% dispara só na turma do último ano. A tela de importação traz essa orientação.
+9. **Respondida para o primeiro modelo:** a matrícula vem como texto, com 12 dígitos. Conferir em cada modelo novo.
+10. **Respondida.** O botão "Não" saiu. Fica só "Almoçar", com "Desfazer" para corrigir engano.
+11. **Respondida.** A tela do aluno mostra só os 4 últimos dígitos da matrícula.
 12. **Fase 2.** Ajustar a data para o futuro, por engano, trava o terminal: a data certa passa a ser anterior ao último registro. Falta um limite máximo.
 13. **Fase 3.** Com a data muito errada, o HTTPS falha e o terminal não consegue acertar a hora pelo servidor. Sugestão: usar NTP antes. A rede do campus libera a porta UDP 123?
 14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?
+15. **Respondida.** O primeiro modelo não traz a turma: vale a escolhida na tela. Contra engano, bastam a prévia, que mostra quem vem de outra turma, e a segunda confirmação acima de 30% de inativos.
+16. **Respondida.** Os modelos de planilha ficam no código, cada um com teste.

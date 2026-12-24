@@ -19,6 +19,7 @@ O sistema lê a planilha pelo modelo escolhido e devolve só matrícula e nome, 
 - Acha as colunas pelo cabeçalho, sem depender de posição, acento, maiúsculas ou espaços.
 - Linha toda vazia é ignorada. Espaços sobrando são limpos.
 - Recusa: arquivo que não é Excel ou está corrompido, mais de 2 MB (2 × 1024 × 1024 bytes), mais de 1.000 linhas, coluna obrigatória faltando ou repetida, nenhuma linha de aluno, matrícula ou nome vazio, matrícula repetida, matrícula com espaço no meio ou com mais de 30 caracteres, matrícula ou nome com caractere invisível ou de controle (o PostgreSQL recusa o NUL, e um invisível criaria outra matrícula), e matrícula em célula numérica, porque pode ter perdido zeros.
+- As bibliotecas do Excel abrem o arquivo num processo separado, com limite de 512 MB de memória e 10 segundos. Passou do limite ou o processo morreu: a planilha é recusada, e o servidor segue de pé. No log vai só o tipo da falha, sem conteúdo.
 - As outras colunas, como o e-mail, não são guardadas nem devolvidas.
 
 ## Critérios de aceite
@@ -33,6 +34,7 @@ O sistema lê a planilha pelo modelo escolhido e devolve só matrícula e nome, 
 - **CA-08:** Dado um arquivo acima do limite de tamanho ou de linhas, então é recusado.
 - **CA-09:** Dado um caractere invisível ou de controle na matrícula ou no nome, então o erro aponta a linha.
 - **CA-10:** Dado um `.xlsx` pequeno que se expande demais ou com DOCTYPE, então é recusado; com a dimensão declarada falsa, então nenhuma linha se perde.
+- **CA-11:** Dado um `.xls` ou `.xlsx` montado para gastar memória ou tempo, então é recusado dentro do limite, sem crescer o processo principal.
 
 ## Arquivos
 

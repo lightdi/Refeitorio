@@ -1,7 +1,7 @@
 # 001: esqueleto das duas aplicações
 
 - **Fase:** 0
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** nenhum
 - **Pode ser paralelo com:** nenhum
 
@@ -26,7 +26,7 @@ As duas aplicações existem, instalam e rodam o `pytest`. É só estrutura, sem
 
 ## Arquivos
 
-- Criar: `servidor/manage.py`, `servidor/config/`, `servidor/contas/`, `servidor/cadastros/`, `servidor/requirements.txt`, `servidor/requirements-dev.txt`, `servidor/pytest.ini`, `servidor/.env.exemplo`, `terminal/refeitorio_terminal/__init__.py`, `terminal/requirements.txt`, `terminal/requirements-dev.txt`, `terminal/pytest.ini`, `terminal/.env.exemplo`
+- Criar: `servidor/manage.py`, `servidor/config/`, `servidor/contas/`, `servidor/cadastros/`, `servidor/requirements.txt`, `servidor/requirements-dev.txt`, `servidor/pytest.ini`, `servidor/config/settings_teste.py`, `servidor/.env.exemplo`, `terminal/refeitorio_terminal/__init__.py`, `terminal/requirements.txt`, `terminal/requirements-dev.txt`, `terminal/pytest.ini`, `terminal/.env.exemplo`
 - Alterar: `CLAUDE.md` (Comandos)
 
 ## Fora deste spec

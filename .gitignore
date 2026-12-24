@@ -231,8 +231,10 @@ __marimo__/
 *.[xX][lL][sS]
 *.[xX][lL][sS][xX]
 *.[xX][lL][sS][mM]
+*.[xX][lL][sS][bB]
 *.[oO][dD][sS]
 *.[cC][sS][vV]
+*.[pP][dD][fF]
 
 # Bancos e backups
 *.sqlite

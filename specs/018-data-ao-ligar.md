@@ -1,7 +1,7 @@
 # 018: data e hora ao ligar, sem internet
 
 - **Fase:** 2
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 015 e 016
 - **Pode ser paralelo com:** qualquer spec do servidor (007 a 013)
 

@@ -1299,21 +1299,78 @@ def test_ca10_volta_nao_fica_se_a_confirmacao_nao_for_gravada(caminho, enganado)
     assert ler_limites(enganado)[0] == ENGANO
 
 
-def test_ca10_registro_novo_depois_da_volta_nao_traz_o_aviso_de_novo(
+def conferir_minima_nova(cliente, hora, minima):
+    """O que veio depois da volta conta, mesmo anterior ao engano."""
+    assert ler_limites(cliente) == [minima, ENGANO + CENTO_E_VINTE_DIAS]
+    hora["agora"] = minima - SEGUNDO
+    assert ler_relogio(cliente)["pode_confirmar"] is False
+    conferir_erro(confirmar(cliente), 409)
+    conferir_pede_volta(ajustar(cliente, minima - MINUTO), minima)
+    hora["agora"] = minima + timedelta(days=1)
+    conferir_sucesso(confirmar(cliente))
+
+
+def test_ca10_registro_novo_depois_da_volta_sobe_a_minima(
     enganado, ligar, boot, hora
 ):
     conferir_sucesso(voltar(enganado, CERTA))
     novo = CERTA + timedelta(hours=1)
     hora["agora"] = novo
     conferir_liberado(enganado)
-    religar(boot, hora, CERTA + timedelta(days=1))
+    religar(boot, hora, novo)
+
+    conferir_minima_nova(ligar(), hora, novo)
+
+
+@pytest.mark.parametrize("vai_comer", [True, False], ids=["registrar", "desfazer"])
+@pytest.mark.parametrize("horas", [-1, 1], ids=["mais_cedo", "mais_tarde"])
+def test_ca10_registro_refeito_na_mesma_linha_sobe_a_minima(
+    caminho, enganado, ligar, boot, hora, horas, vai_comer
+):
+    # Chegou de verdade o dia em que alguém já tinha registrado por engano.
+    refeito = ENGANO - timedelta(days=1) + timedelta(hours=horas)
+    conferir_sucesso(voltar(enganado, CERTA))
+    ids = [registro["id"] for registro in ler_registros(caminho)]
+    hora["agora"] = refeito
+    assert postar(enganado, ALMEIDA, vai_comer).status_code == 200
+    assert [registro["id"] for registro in ler_registros(caminho)] == ids
+    religar(boot, hora, refeito)
+
+    conferir_minima_nova(ligar(), hora, refeito)
+
+
+@pytest.mark.parametrize("anterior", [None, ENGANO], ids=["primeira", "substitui"])
+def test_ca10_sincronizacao_nova_depois_da_volta_sobe_a_minima(
+    caminho, enganado, ligar, boot, hora, anterior
+):
+    if anterior is not None:
+        sincronizar_em(caminho, anterior)
+    conferir_sucesso(voltar(enganado, CERTA))
+    nova = CERTA + timedelta(hours=2)
+    executar(
+        caminho, "DELETE FROM configuracao WHERE chave = 'ultima_sincronizacao'"
+    )
+    sincronizar_em(caminho, nova)
+    religar(boot, hora, nova)
+
+    conferir_minima_nova(ligar(), hora, nova)
+
+
+def test_ca10_segunda_volta_dentro_do_intervalo_da_primeira(
+    caminho, enganado, ligar, boot, hora
+):
+    conferir_sucesso(voltar(enganado, CERTA))
+    outro_engano = ENGANO - timedelta(days=20)
+    registrar_em(caminho, outro_engano)
+    outra_certa = CERTA + timedelta(days=3)
+    religar(boot, hora, outra_certa)
     cliente = ligar()
 
-    # O spec não diz se este registro, anterior ao engano, já sobe a mínima.
-    minima, maxima = ler_limites(cliente)
-    assert minima in (CERTA, novo)
-    assert maxima == ENGANO + CENTO_E_VINTE_DIAS
-    conferir_sucesso(confirmar(cliente))
+    conferir_pede_volta(ajustar(cliente, outra_certa), outro_engano)
+    conferir_sucesso(voltar(cliente, outra_certa))
+
+    # Os dois enganos ficam de fora, não só o último.
+    assert ler_limites(cliente) == [outra_certa, ENGANO + CENTO_E_VINTE_DIAS]
 
 
 def test_ca10_registro_posterior_ao_engano_volta_a_contar(

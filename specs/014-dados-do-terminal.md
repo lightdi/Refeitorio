@@ -1,7 +1,7 @@
 # 014: tabelas e dados fictícios do terminal
 
 - **Fase:** 2
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 005
 - **Pode ser paralelo com:** qualquer spec do servidor (007 a 013)
 

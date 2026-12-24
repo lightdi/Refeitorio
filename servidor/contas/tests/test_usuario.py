@@ -20,7 +20,8 @@ def test_ca08_usuario_herda_de_abstractuser_sem_campo_extra():
         return {c.name for c in (*modelo._meta.fields, *modelo._meta.many_to_many)}
 
     assert issubclass(Usuario, AbstractUser)
-    assert nomes(Usuario) - {"id"} == nomes(AbstractUser)
+    # O spec 007 acrescenta só este campo.
+    assert nomes(Usuario) - {"id"} == nomes(AbstractUser) | {"deve_trocar_senha"}
 
 
 @pytest.mark.django_db

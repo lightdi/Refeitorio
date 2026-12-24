@@ -10,6 +10,13 @@ from zoneinfo import ZoneInfo
 FUSO = ZoneInfo("America/Fortaleza")
 # O banco fica por último: é a ordem em que `_guardar` renomeia.
 SUFIXOS = ("-wal", "-shm", "")
+# TOOBIG: o tamanho declarado no esquema estragado passa do limite do SQLite.
+CODIGOS_DE_CORRUPCAO = (
+    sqlite3.SQLITE_CORRUPT,
+    sqlite3.SQLITE_NOTADB,
+    sqlite3.SQLITE_TOOBIG,
+)
+FORMATO_INVALIDO = "unsupported file format"
 
 log = logging.getLogger(__name__)
 
@@ -106,10 +113,16 @@ def _corrompido(caminho):
         conexao.text_factory = bytes
         try:
             return conexao.execute("PRAGMA quick_check(1)").fetchone()[0] != b"ok"
+        except UnicodeDecodeError:
+            # A mensagem de erro do SQLite citava um esquema que não é UTF-8.
+            return True
         except sqlite3.DatabaseError as erro:
             # O byte baixo é o código principal: SQLITE_CORRUPT tem variações.
             codigo = getattr(erro, "sqlite_errorcode", 0) & 0xFF
-            if codigo in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+            if codigo in CODIGOS_DE_CORRUPCAO:
+                return True
+            # SQLITE_ERROR é genérico: só a mensagem diz que o formato é o problema.
+            if codigo == sqlite3.SQLITE_ERROR and str(erro) == FORMATO_INVALIDO:
                 return True
             raise
 

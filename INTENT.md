@@ -152,6 +152,7 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 - **Antes de importar planilha real na VPS:** uma prévia abandonada deixa nome e matrícula na tabela de sessões até a pessoa voltar à importação. Falta uma limpeza periódica no servidor, a cada poucos minutos.
 - **Antes da fase 5:** cerca de 1% dos estragos de um único bit passam pelo `quick_check`, e o terminal sobe com alguma função dando erro. Comparar, ao ligar, a estrutura do banco com a esperada, sem tratar banco antigo como corrompido.
 - **Fase 3:** registros feitos com a data adiantada por engano ficam no dia errado, e nesse dia os alunos aparecerão como já registrados. Decidir como corrigir.
+- **Fase 5:** conferir no TV Box o ajuste do relógio de verdade: versão do systemd, se existe serviço de hora automática e quanto demora o `set-ntp`. Até aqui, ele só foi testado com um substituto.
 - **Fase 5:** o quiosque só pode abrir a tela depois que `/saude/` responder. Sem isso, o navegador fica preso no erro dele.
 - **Fase 5:** o fuso do Armbian precisa ser `America/Fortaleza`, porque o ajuste da data usa o fuso do sistema.
 - **Fase 5:** a instalação no TV Box precisa garantir o pacote `tzdata`. Sem ele, o terminal não sobe. Medir no aparelho quanto demora a conferência do banco ao ligar.

@@ -387,8 +387,8 @@ def test_contrato_contagem_com_varias_turmas_no_curso(superusuario, exemplos):
 
     encontrados = numeros(superusuario.get("/cursos/"))
 
-    # O spec não diz se a quantidade é por turma ou, como na imagem 6, por curso.
-    assert {"37", "23"} <= set(encontrados) or "60" in encontrados
+    # Por turma e, somadas, por curso.
+    assert {"37", "23", "60"} <= set(encontrados)
 
 
 def test_contrato_lista_vazia_abre(superusuario):

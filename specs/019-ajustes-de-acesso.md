@@ -12,7 +12,9 @@ Corrige dois comportamentos vistos na revisão do 009: a sessão antiga que volt
 ## Contrato
 
 - Inativar alguém encerra todas as sessões dele de vez. Reativado, ele entra de novo com a mesma senha.
+- Isso usa um campo próprio no usuário, `acessos_encerrados`, um contador, com migração. A data de cadastro (`date_joined`) não muda.
 - `/entrar/` aceita o login sem diferenciar maiúsculas de minúsculas. A senha continua diferenciando.
+- Se dois logins só diferirem na caixa, o que só acontece criando um deles fora da tela, cada um entra com a caixa exata, e qualquer outra é recusada.
 - Login que não existe e senha errada continuam com a mesma mensagem e levam um tempo parecido.
 
 ## Critérios de aceite
@@ -24,7 +26,7 @@ Corrige dois comportamentos vistos na revisão do 009: a sessão antiga que volt
 
 ## Arquivos
 
-- Criar: testes
+- Criar: migração em `servidor/contas/migrations/` e testes
 - Alterar: `servidor/contas/services.py`, `servidor/contas/models.py` ou `servidor/contas/forms.py`
 
 ## Fora deste spec

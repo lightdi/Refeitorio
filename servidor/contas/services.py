@@ -36,6 +36,21 @@ def _grupos_exigidos(perfis, superusuario):
     return grupos
 
 
+def login_gravado(digitado):
+    """O login como está no banco: a caixa exata ou, sem ela, o único que combine.
+
+    Sem nenhum, ou com mais de um, devolve o digitado, que não é o login de ninguém.
+    """
+    parecidos = list(
+        get_user_model()
+        .objects.filter(username__iexact=digitado)
+        .values_list("username", flat=True)
+    )
+    if digitado not in parecidos and len(parecidos) == 1:
+        return parecidos[0]
+    return digitado
+
+
 @transaction.atomic
 def criar_usuario(nome, login, perfis, superusuario=False):
     """Devolve o usuário e a senha provisória, que não fica guardada em lugar nenhum."""
@@ -72,10 +87,15 @@ def alterar_usuario(usuario, *, autor, nome, perfis, superusuario, ativo):
         _exigir_outro_superusuario(atual)
     grupos = _grupos_exigidos(perfis, superusuario)
 
+    if atual.is_active and not ativo:
+        # Encerra as sessões da pessoa, sem trocar a senha: ver `Usuario`.
+        atual.acessos_encerrados += 1
     atual.first_name = nome
     atual.is_superuser = superusuario
     atual.is_active = ativo
-    atual.save(update_fields=["first_name", "is_superuser", "is_active"])
+    atual.save(
+        update_fields=["first_name", "is_superuser", "is_active", "acessos_encerrados"]
+    )
     atual.groups.set(grupos)
 
 

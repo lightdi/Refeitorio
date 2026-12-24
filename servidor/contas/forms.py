@@ -8,6 +8,7 @@ from django.contrib.auth.password_validation import (
 from django.core.exceptions import ValidationError
 
 from contas.perfis import ALUNOS, CARDAPIO
+from contas.services import login_gravado
 
 O_QUE_PODE_FAZER = {
     CARDAPIO: "Cardápio, fotos e totais dos relatórios",
@@ -43,7 +44,9 @@ class EntrarForm(forms.Form):
         if not self.errors:
             # Devolve None também para o inativo: a mensagem não revela quem existe.
             self._pessoa = authenticate(
-                self.request, username=dados["usuario"], password=dados["senha"]
+                self.request,
+                username=login_gravado(dados["usuario"]),
+                password=dados["senha"],
             )
             if self._pessoa is None:
                 raise ValidationError("Usuário ou senha incorretos.")

@@ -73,7 +73,7 @@ O caminho é sempre: **intent, dúvidas, specs, testes, código**. O passo a pas
 5. Use paralelo só entre specs independentes.
 
 - O trabalho acontece no `development`, com um branch `spec/NNN` por funcionalidade. O `main` só recebe uma fase inteira, depois do ok do responsável.
-- Siga as fases do `INTENT.md`, uma por vez. Mostre funcionando antes de passar para a próxima.
+- Siga as fases do `INTENT.md`, uma por vez. Exceção: a fase 1 (servidor) e a fase 2 (terminal) andam juntas, por decisão do responsável. Mostre funcionando antes de passar para a próxima.
 - Se uma regra mudar, atualize o documento no mesmo commit.
 - Só diga que algo funciona depois de rodar. Se não testou no TV Box, diga isso.
 

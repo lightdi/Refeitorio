@@ -15,6 +15,8 @@ A pessoa escolhe modelo, curso, turma e arquivo, vê o que vai mudar e só entã
 - `cadastros.services.calcular_previa(turma, planilha)`: não grava nada. Cada aluno fica em uma categoria só, nesta prioridade: `novos`, `de_outra_turma`, `reativados`, `atualizados` (só o nome), `sem_mudanca`. À parte, `inativados`: ativos nesta turma que não vieram. Traz também `alerta_inativos` e `assinatura`, um resumo do que vai mudar.
 - `alerta_inativos`: verdadeiro quando os inativados passam de 30% dos ativos atuais da turma. Exatamente 30% não alerta.
 - `cadastros.services.importar(turma, planilha, modelo, usuario, assinatura, confirmou_inativos=False)`: recalcula e grava numa transação só, com a turma travada. Se a assinatura mudou desde a prévia, nada é gravado e a prévia nova aparece. Com alerta e sem a segunda confirmação, é recusado.
+- Matrícula só com letras é recusada, como no spec 011. Duas que só diferem em maiúsculas são a mesma: repetida dentro da planilha, é recusada; igual a uma do banco, é o mesmo aluno, e a matrícula gravada não muda.
+- `totais` só guarda números. Incluir e reativar aluno travam a turma, como no spec 011.
 - Grava `Importacao` com os totais. Importar de novo a mesma planilha não muda nenhum aluno.
 - Se o modelo trouxer a turma e ela for diferente da escolhida, recusa tudo.
 - O arquivo não é gravado em disco. Entre a prévia e a confirmação, só matrícula e nome ficam na sessão, no banco, por até 30 minutos, e saem ao confirmar ou cancelar.

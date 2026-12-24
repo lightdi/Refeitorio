@@ -10,11 +10,14 @@ class ItemDoMenu(NamedTuple):
     url: str
     # Basta ter um. Vazia: só o superusuário. None: qualquer pessoa logada.
     perfis: tuple[str, ...] | None
+    # Outros endereços da mesma tela, que também destacam o item.
+    outras_urls: tuple[str, ...] = ()
 
 
 MENU = [
     ItemDoMenu("Painel", "/", None),
-    ItemDoMenu("Cursos e turmas", "/cursos/", (ALUNOS,)),
+    ItemDoMenu("Alunos", "/alunos/", (ALUNOS,)),
+    ItemDoMenu("Cursos e turmas", "/cursos/", (ALUNOS,), ("/turmas/",)),
     ItemDoMenu("Refeitórios", "/refeitorios/", ()),
     ItemDoMenu("Usuários", "/usuarios/", ()),
 ]
@@ -39,12 +42,13 @@ def _nome_do_perfil(usuario):
 
 def _url_aberta(itens, caminho):
     """`/alunos/importar/` destaca `/alunos/`. O painel só se destaca nele mesmo."""
-    urls = [
-        item.url
+    achadas = [
+        (len(url), item.url)
         for item in itens
-        if caminho == item.url or (item.url != "/" and caminho.startswith(item.url))
+        for url in (item.url, *item.outras_urls)
+        if caminho == url or (url != "/" and caminho.startswith(url))
     ]
-    return max(urls, key=len, default=None)
+    return max(achadas)[1] if achadas else None
 
 
 def contexto(request):

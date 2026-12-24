@@ -7,7 +7,7 @@
 | Refeitorio | nome, ativo | nome único |
 | Curso | nome, ativo | nome único |
 | Turma | curso, nome, ordem, ativa | curso + nome único |
-| Aluno | matricula (texto), nome, turma, ativo | matricula é a chave primária |
+| Aluno | matricula (texto), nome, turma, ativo | matricula é a chave primária e única sem diferenciar maiúsculas |
 | Foto | arquivo, descricao | reduzir no envio para até 800 px de largura |
 | Item | nome, principal (sim/não) | nome único, sem diferenciar maiúsculas |
 | Cardapio | data, refeicao, foto (opcional), itens em ordem | data + refeicao único |

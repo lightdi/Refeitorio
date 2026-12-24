@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titulo %}Alunos{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <div><h1>Alunos</h1><p class="m-0 text-secondary">{{ alunos_ativos }} aluno{{ alunos_ativos|pluralize }} ativo{{ alunos_ativos|pluralize }} e {{ turmas_ativas }} turma{{ turmas_ativas|pluralize }} ativa{{ turmas_ativas|pluralize }}</p></div>
+  <a class="btn btn-primary" href="{% url 'aluno_novo' %}">Novo aluno</a>
+</div>
+<div class="card"><div class="card-body">
+  <form class="filtros">
+    <label>Curso
+      <select class="form-control form-select" name="curso">
+        <option value="">Todos os cursos</option>
+        {% for opcao in cursos %}<option value="{{ opcao.pk }}"{% if opcao == curso %} selected{% endif %}>{{ opcao.nome }}{% if not opcao.ativo %} (inativo){% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Turma
+      <select class="form-control form-select" name="turma">
+        <option value="">Todas as turmas</option>
+        {% for grupo in cursos_da_turma %}{% if grupo.turmas %}<optgroup label="{{ grupo.nome }}">
+          {% for opcao in grupo.turmas %}<option value="{{ opcao.pk }}"{% if opcao == turma %} selected{% endif %}>{{ opcao.nome }}{% if not opcao.ativa %} (inativa){% endif %}</option>
+          {% endfor %}
+        </optgroup>{% endif %}{% endfor %}
+      </select>
+    </label>
+    <label>Situação
+      <select class="form-control form-select" name="situacao">
+        {% for valor, rotulo in situacoes %}<option value="{{ valor }}"{% if valor == situacao %} selected{% endif %}>{{ rotulo }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Nome ou matrícula
+      <input class="form-control" type="search" name="busca" value="{{ busca }}" autocomplete="off">
+    </label>
+    <button class="btn btn-secondary">Buscar</button>
+  </form>
+</div></div>
+{% if pagina.object_list %}
+{# No celular cada linha vira um bloco. #}
+<div class="card overflow-hidden">
+  <table class="table table-borderless align-middle m-0" style="--bs-table-bg: transparent">
+    <thead><tr class="d-none d-md-table-row bg-body border-bottom">
+      <th class="p-3">Matrícula</th><th class="p-3">Nome</th><th class="p-3">Turma</th><th class="p-3">Situação</th><th></th>
+    </tr></thead>
+    <tbody>
+      {% for aluno in pagina %}
+      <tr class="d-block d-md-table-row py-2 {% if not forloop.last %}border-bottom{% endif %}">
+        <td class="d-block d-md-table-cell px-3 py-1 nome">{{ aluno.matricula }}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 fw-semibold nome">{{ aluno.nome }}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 nome">{{ aluno.turma.nome }} <span class="d-md-block small text-secondary">{{ aluno.turma.curso.nome }}</span></td>
+        <td class="d-block d-md-table-cell px-3 py-1">{% if aluno.ativo %}Ativo{% else %}<span class="badge text-bg-secondary">Inativo</span>{% endif %}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 text-md-end"><a class="btn btn-secondary" href="{% url 'aluno' aluno.pk %}" aria-label="Editar {{ aluno.nome }}, matrícula {{ aluno.matricula }}">Editar</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <p class="m-0 text-secondary">Mostrando {{ pagina.start_index }} a {{ pagina.end_index }} de {{ pagina.paginator.count }}</p>
+  {% if pagina.has_other_pages %}
+  <nav class="d-flex flex-wrap gap-2" aria-label="Páginas">
+    {% if pagina.has_previous %}<a class="btn btn-secondary" href="{% querystring pagina=pagina.previous_page_number %}">Anterior</a>{% endif %}
+    {% if pagina.has_next %}<a class="btn btn-secondary" href="{% querystring pagina=pagina.next_page_number %}">Próxima</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% else %}
+<div class="card"><div class="card-body">Nenhum aluno encontrado.</div></div>
+{% endif %}
+{% endblock %}

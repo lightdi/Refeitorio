@@ -67,6 +67,7 @@ class Aluno(models.Model):
             models.CheckConstraint(
                 condition=~models.Q(matricula=""), name="aluno_matricula_nao_vazia"
             ),
+            models.UniqueConstraint(Lower("matricula"), name="aluno_matricula_unica"),
         ]
 
     def delete(self, *args, **kwargs):

@@ -13,6 +13,7 @@ A parte administrativa sobe inteira com um comando: Django, PostgreSQL e Caddy.
 
 - `GET /saude/`: sem login. Com o banco no ar, 200 e `{"situacao": "ok"}`. Sem banco, 503 e `{"situacao": "erro"}`, sem detalhe do erro na resposta.
 - Serviços do Compose: `web` (Gunicorn, usuário sem privilégio), `banco` (PostgreSQL 17, com volume) e `proxy` (Caddy). Só o `proxy` publica porta.
+- O banco usa localidade `en_US.utf8`, escrita no Compose. Com a localidade `C`, "INFORMÁTICA" e "Informática" não contariam como o mesmo nome.
 - `ENDERECO_SITE` define o endereço do Caddy: `:80` no desenvolvimento, o domínio na VPS, com HTTPS automático.
 - Ao subir, o `web` espera o banco, aplica as migrações e junta os estáticos, que o Caddy serve.
 - Com `DEPURAR` desligado e sem `CHAVE_SECRETA`, o Django não sobe e diz o motivo (`ImproperlyConfigured`).

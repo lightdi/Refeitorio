@@ -66,6 +66,8 @@ DATABASES = {
     }
 }
 
+AUTH_USER_MODEL = "contas.Usuario"
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{nome}"}
     for nome in (

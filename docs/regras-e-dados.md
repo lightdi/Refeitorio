@@ -116,7 +116,7 @@ Veja "Data e hora ao ligar", no `INTENT.md`.
 
 Entra na fase 3. Protege o que ainda não chegou ao servidor quando falta internet e o TV Box estraga.
 
-- É uma aplicação simples, uma por refeitório, em outro aparelho da mesma rede. No próprio TV Box não protege contra defeito da memória dele.
+- É uma aplicação simples, em outra máquina da rede interna, nunca no TV Box. O terminal precisa alcançá-la sem internet.
 - Só guarda e devolve dados: registros, alunos, turmas e cardápios. Não tem tela nem regra de negócio.
 - Recebe os mesmos registros que vão para o servidor. Na comparação do mesmo aluno, data, refeição e tipo, fica o de maior `registrado_em`. Nada mais antigo substitui o mais novo.
 - O terminal com banco novo ou vazio busca nele os dados e os registros que faltam, também comparando antes de gravar.

@@ -69,7 +69,7 @@ Para implementar: o Flask não muda a hora sozinho. Ele chama um script próprio
 
 ### Backup local
 
-- Um serviço simples na rede de cada refeitório guarda uma cópia dos dados e dos registros do terminal, sempre ficando com o mais atual. Detalhes em `docs/regras-e-dados.md`.
+- Um serviço simples em outra máquina da rede interna guarda uma cópia dos dados e dos registros do terminal, sempre ficando com o mais atual. Detalhes em `docs/regras-e-dados.md`.
 
 ### Sincronização
 
@@ -138,6 +138,6 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?
 15. **Respondida.** O primeiro modelo não traz a turma: vale a escolhida na tela. Contra engano, bastam a prévia, que mostra quem vem de outra turma, e a segunda confirmação acima de 30% de inativos.
 16. **Respondida.** Os modelos de planilha ficam no código, cada um com teste.
-17. **Fase 3.** Em que aparelho o backup local roda em cada refeitório? Ele fica ligado durante o almoço e quem tem acesso a ele?
+17. **Respondida em parte.** O backup local roda em outra máquina da rede interna, nunca no TV Box. Falta saber se a rede interna liga Sede e São Gonçalo sem depender da internet. Se ligar, uma máquina atende os dois. Se não, é uma em cada.
 18. **Fase 3.** Além da rotina de 5 minutos, enviar logo depois de cada registro, em segundo plano? Sugestão: sim.
 19. **Fase 2.** Com o banco corrompido ao ligar, o terminal não sobe. Sugestão: guardar o arquivo estragado à parte, criar um novo e recuperar os dados do backup local ou do servidor.

@@ -130,14 +130,14 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 9. **Respondida para o primeiro modelo:** a matrícula vem como texto, com 12 dígitos. Conferir em cada modelo novo.
 10. **Respondida.** O botão "Não" saiu. Fica só "Almoçar", com "Desfazer" para corrigir engano.
 11. **Respondida.** A tela do aluno mostra só os 4 últimos dígitos da matrícula.
-12. **Fase 2.** Ajustar a data para o futuro, por engano, trava o terminal: a data certa passa a ser anterior ao último registro. Falta um limite máximo.
+12. **Fase 2.** Proposta no spec 018: a data aceita vai até 120 dias depois do último registro ou da última sincronização.
 13. **Fase 3.** Com a data muito errada, o HTTPS falha e o terminal não consegue acertar a hora pelo servidor. Sugestão: usar NTP antes. A rede do campus libera a porta UDP 123?
 14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?
 15. **Respondida.** O primeiro modelo não traz a turma: vale a escolhida na tela. Contra engano, bastam a prévia, que mostra quem vem de outra turma, e a segunda confirmação acima de 30% de inativos.
 16. **Respondida.** Os modelos de planilha ficam no código, cada um com teste.
 17. **Respondida.** Cada terminal tem na configuração o endereço do servidor e o do backup, que pode estar habilitado ou não. Assim cada refeitório pode usar uma máquina própria ou a mesma. O serviço de backup fica para depois.
 18. **Fase 3.** Além da rotina de 5 minutos, enviar logo depois de cada registro, em segundo plano? Sugestão: sim.
-19. **Fase 2.** Com o banco corrompido ao ligar, o terminal não sobe. Sugestão: guardar o arquivo estragado à parte, criar um novo e recuperar os dados do servidor.
+19. **Fase 2.** Proposta no spec 017: guardar o arquivo estragado à parte e começar um banco novo.
 20. **Respondida.** Dá para incluir, corrigir o nome, trocar de turma e inativar um aluno à mão, além da planilha.
 21. **Respondida.** Um usuário pode ter os dois perfis, Cardápio e Alunos.
 22. **Respondida.** Quem esquece a senha pede ao superusuário, que define uma provisória. Ela é trocada no primeiro acesso.

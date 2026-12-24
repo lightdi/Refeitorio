@@ -1,0 +1,67 @@
+#!/bin/sh
+# Ajusta a data e a hora do aparelho: ajustar-relogio AAAA-MM-DDTHH:MM
+# É o único comando que o terminal roda como root, liberado no sudo. O argumento
+# vem de um processo sem privilégio: nada é chamado antes de ele ser conferido.
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+# A data vem na hora de Fortaleza, seja qual for o fuso do aparelho.
+TZ=America/Fortaleza
+export PATH LC_ALL TZ
+
+recusar() {
+    echo "Uso: ajustar-relogio AAAA-MM-DDTHH:MM, com uma data que existe." >&2
+    exit 2
+}
+
+[ "$#" -eq 1 ] || recusar
+# O `case` compara o texto inteiro, com as quebras de linha.
+case $1 in
+    [1-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]) ;;
+    *) recusar ;;
+esac
+
+data=${1%T*}
+hora=${1#*T}
+ano=${data%%-*}
+mes=${data#*-}
+mes=${mes%-*}
+dia=${data##*-}
+
+case $mes in
+    01 | 03 | 05 | 07 | 08 | 10 | 12) ultimo_dia=31 ;;
+    04 | 06 | 09 | 11) ultimo_dia=30 ;;
+    02)
+        ultimo_dia=28
+        if [ $((ano % 4)) -eq 0 ] && [ $((ano % 100)) -ne 0 ] ||
+            [ $((ano % 400)) -eq 0 ]; then
+            ultimo_dia=29
+        fi
+        ;;
+    *) recusar ;;
+esac
+# O `[` lê 08 e 09 como decimais; a conta `$(( ))` não leria.
+[ "$dia" -ge 1 ] && [ "$dia" -le "$ultimo_dia" ] || recusar
+[ "${hora%:*}" -le 23 ] && [ "${hora#*:}" -le 59 ] || recusar
+
+# O terminal não consegue encerrar um processo do root: o limite fica aqui.
+mudar() {
+    /usr/bin/timeout -k 1 5 /usr/bin/timedatectl --no-ask-password "$@"
+}
+
+religar() {
+    resultado=$?
+    trap - EXIT
+    # Outro sinal não interrompe o religar. Com '' os comandos herdariam a recusa.
+    trap : HUP INT TERM
+    mudar set-ntp true ||
+        echo "Aviso: a hora automática não foi religada." >&2
+    exit "$resultado"
+}
+
+# No dash, o EXIT sozinho não roda quando chega um sinal.
+trap religar EXIT
+trap 'exit 1' HUP INT TERM
+
+mudar set-ntp false || exit 1
+mudar set-time "$data $hora:00" || exit 1

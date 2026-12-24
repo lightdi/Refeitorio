@@ -1,0 +1,11 @@
+# Arquivos estáticos do terminal
+
+| Arquivo | Origem | Licença |
+|---|---|---|
+| `open-sans-5.3.1/` | pacote `@fontsource/open-sans` 5.3.1 do npm, só o alfabeto latino, pesos 400, 600, 700 e 800 | OFL 1.1 |
+| `logo.jpg` e `pratos/` | `docs/tela-aluno/imagens/`, provisórios e de baixa resolução | |
+| `tela.css` e `tela.js` | escritos para este projeto | |
+
+Não edite o que está em `open-sans-5.3.1/`. Para atualizar, crie a pasta da versão nova e troque os caminhos em `tela.css`.
+
+O campo `foto` do cardápio é o nome de um arquivo de `pratos/`.

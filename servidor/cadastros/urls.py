@@ -5,6 +5,8 @@ from cadastros import views
 urlpatterns = [
     path("alunos/", views.alunos, name="alunos"),
     path("alunos/novo/", views.aluno_novo, name="aluno_novo"),
+    path("alunos/importar/", views.importar, name="importar"),
+    path("alunos/importar/previa/", views.previa, name="previa"),
     # `path` porque uma matrícula antiga pode ter barra. Deixe esta rota por último.
     path("alunos/<path:matricula>/", views.aluno, name="aluno"),
     path("cursos/", views.cursos, name="cursos"),

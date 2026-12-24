@@ -4,6 +4,7 @@ from django import forms
 from django.db.models import Q
 
 from cadastros.models import Curso, Turma
+from cadastros.planilhas import MODELOS
 
 AJUDA_INATIVO = "Desmarcado, some das listas de escolha e mantém o histórico."
 
@@ -92,3 +93,37 @@ class AlunoNovoForm(AlunoForm):
     )
     ativo = None
     field_order = ["matricula"]
+
+
+class ImportarForm(forms.Form):
+    modelo = forms.ChoiceField(
+        label="Modelo da planilha",
+        choices=[(chave, modelo.nome) for chave, modelo in MODELOS.items()],
+        widget=forms.Select(attrs={"class": "form-control form-select"}),
+    )
+    curso = CampoCurso(
+        label="Curso",
+        queryset=Curso.objects.filter(ativo=True).order_by("nome"),
+        empty_label="Escolha o curso",
+        widget=forms.Select(attrs={"class": "form-control form-select"}),
+    )
+    turma = CampoTurma(
+        label="Turma",
+        queryset=Turma.objects.filter(ativa=True)
+        .select_related("curso")
+        .order_by("curso__nome", "ordem", "nome"),
+        empty_label="Escolha a turma",
+        widget=forms.Select(attrs={"class": "form-control form-select"}),
+    )
+    planilha = forms.FileField(
+        label="Planilha",
+        help_text="Arquivo .xls ou .xlsx, de até 2 MB.",
+        widget=forms.FileInput(attrs={"class": "form-control", "accept": ".xls,.xlsx"}),
+    )
+
+    def clean(self):
+        dados = super().clean()
+        curso, turma = dados.get("curso"), dados.get("turma")
+        if curso and turma and turma.curso_id != curso.pk:
+            self.add_error("turma", "Esta turma não é do curso escolhido.")
+        return dados

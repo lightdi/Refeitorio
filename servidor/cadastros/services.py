@@ -1,4 +1,7 @@
+import hashlib
+import json
 import unicodedata
+from dataclasses import asdict, dataclass
 
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Count, Prefetch, Q, Value
@@ -6,8 +9,8 @@ from django.db.models.functions import Lower
 from psycopg.errors import DeadlockDetected, UniqueViolation
 
 from cadastros.excecoes import RegraDeCadastro
-from cadastros.models import Aluno, Curso, Refeitorio, Turma
-from cadastros.planilhas import MAXIMO_DA_MATRICULA
+from cadastros.models import Aluno, Curso, Importacao, Refeitorio, Turma
+from cadastros.planilhas import MAXIMO_DA_MATRICULA, PlanilhaInvalida
 
 # Dados fictícios: cursos, turmas e sobrenomes do protótipo em docs/tela-aluno/.
 REFEITORIOS_FICTICIOS = ["Sede", "São Gonçalo"]
@@ -281,3 +284,212 @@ def alterar_aluno(aluno, *, nome, turma, ativo):
 def _exigir_turma_ativa(turma):
     if not turma.ativa:
         raise RegraDeCadastro("A turma está inativa. Escolha uma turma ativa.")
+
+
+# Importação
+
+MAXIMO_DE_INATIVADOS = 30  # por cento dos ativos da turma, sem pedir confirmação
+
+CATEGORIAS = (
+    "novos",
+    "de_outra_turma",
+    "reativados",
+    "atualizados",
+    "sem_mudanca",
+    "inativados",
+)
+
+
+@dataclass(frozen=True)
+class AlunoDaPrevia:
+    """`matricula` é a gravada, se já houver. Os dois últimos, só quando mudam."""
+
+    matricula: str
+    nome: str
+    nome_anterior: str = ""
+    turma_anterior: str = ""
+
+
+@dataclass(frozen=True)
+class Previa:
+    novos: list[AlunoDaPrevia]
+    de_outra_turma: list[AlunoDaPrevia]
+    reativados: list[AlunoDaPrevia]
+    atualizados: list[AlunoDaPrevia]
+    sem_mudanca: list[AlunoDaPrevia]
+    inativados: list[AlunoDaPrevia]
+    alerta_inativos: bool
+    assinatura: str
+
+
+def nome_com_curso(turma):
+    return f"{turma.curso.nome}, {turma.nome}"
+
+
+def calcular_previa(turma, planilha):
+    """Diz o que a importação mudaria, sem gravar nada."""
+    return _comparar(turma, _conferir_planilha(turma, planilha))
+
+
+@transaction.atomic
+def importar(turma, planilha, modelo, usuario, assinatura, confirmou_inativos=False):
+    """Grava só o que a pessoa viu na prévia da `assinatura`. Devolve a Importacao."""
+    # A turma antes dos alunos, como em `alterar_aluno`.
+    turma = _travar(turma)
+    nomes = _conferir_planilha(turma, planilha)
+    _travar_alunos(turma, nomes)
+    # Só agora: enquanto esperava as travas, outra gravação pode ter mudado os alunos.
+    previa = _comparar(turma, nomes)
+    if previa.assinatura != assinatura:
+        raise RegraDeCadastro(
+            "O cadastro mudou depois da prévia e nada foi gravado."
+            " Confira a prévia atual antes de confirmar."
+        )
+    if previa.alerta_inativos and not confirmou_inativos:
+        raise RegraDeCadastro(
+            "Nada foi gravado. Marque a caixa para confirmar os alunos que ficarão inativos."
+        )
+
+    _incluir_novos(turma, previa.novos)
+    Aluno.objects.bulk_update(
+        [
+            Aluno(matricula=aluno.matricula, nome=aluno.nome, turma=turma, ativo=True)
+            for aluno in previa.de_outra_turma + previa.reativados + previa.atualizados
+        ],
+        ["nome", "turma", "ativo"],
+    )
+    Aluno.objects.filter(pk__in=[aluno.matricula for aluno in previa.inativados]).update(
+        ativo=False
+    )
+    return Importacao.objects.create(
+        turma=turma,
+        modelo=modelo,
+        usuario=usuario,
+        totais={categoria: len(getattr(previa, categoria)) for categoria in CATEGORIAS},
+    )
+
+
+def _conferir_planilha(turma, planilha):
+    """Devolve {matrícula em minúsculas: (matrícula, nome)}, na ordem da planilha."""
+    _exigir_turma_ativa(turma)
+    if planilha.turma and _sem_caixa(planilha.turma) != _sem_caixa(turma.nome):
+        raise PlanilhaInvalida(
+            [
+                f"Ela é da turma {planilha.turma}, mas você escolheu"
+                f" {nome_com_curso(turma)}. Troque a turma ou envie outra planilha."
+            ]
+        )
+
+    alunos, linha_da_matricula, erros = {}, {}, []
+    for linha in planilha.linhas:
+        problemas = []
+        try:
+            matricula = validar_matricula(linha.matricula)
+        except RegraDeCadastro as erro:
+            problemas.append(str(erro))
+        else:
+            # A matrícula válida é ASCII: `lower` dá o mesmo que o do banco.
+            minuscula = matricula.lower()
+            primeira = linha_da_matricula.setdefault(minuscula, linha.linha)
+            if primeira != linha.linha:
+                problemas.append(f"Matrícula repetida, já está na linha {primeira}.")
+        try:
+            nome = validar_nome_de_aluno(linha.nome)
+        except RegraDeCadastro as erro:
+            problemas.append(str(erro))
+
+        erros += [f"Linha {linha.linha}: {p[0].lower()}{p[1:]}" for p in problemas]
+        if not problemas:
+            alunos[minuscula] = (matricula, nome)
+    if erros:
+        raise PlanilhaInvalida(erros)
+    return alunos
+
+
+def _sem_caixa(texto):
+    return limpar_nome(texto).casefold()
+
+
+def _envolvidos(turma, minusculas):
+    """Quem está na planilha, de qualquer turma, e os ativos desta."""
+    return Aluno.objects.annotate(minuscula=Lower("matricula")).filter(
+        Q(minuscula__in=minusculas) | Q(turma=turma, ativo=True)
+    )
+
+
+def _travar_alunos(turma, minusculas):
+    # Numa ordem só, para duas importações não se travarem. `list` executa a consulta.
+    alunos = _envolvidos(turma, minusculas).order_by("minuscula")
+    list(alunos.select_for_update(no_key=True).values_list("pk"))
+
+
+def _comparar(turma, nomes):
+    """Põe cada aluno na primeira categoria em que ele couber."""
+    envolvidos = _envolvidos(turma, nomes).select_related("turma__curso")
+    gravados = {
+        aluno.minuscula: aluno for aluno in envolvidos.order_by("nome", "matricula")
+    }
+
+    listas = {categoria: [] for categoria in CATEGORIAS}
+    for minuscula, (matricula, nome) in nomes.items():
+        gravado = gravados.get(minuscula)
+        if gravado is None:
+            listas["novos"].append(AlunoDaPrevia(matricula, nome))
+            continue
+        mudou_de_turma = gravado.turma_id != turma.pk
+        if mudou_de_turma:
+            categoria = "de_outra_turma"
+        elif not gravado.ativo:
+            categoria = "reativados"
+        elif gravado.nome != nome:
+            categoria = "atualizados"
+        else:
+            categoria = "sem_mudanca"
+        listas[categoria].append(
+            AlunoDaPrevia(
+                gravado.matricula,
+                nome,
+                nome_anterior=gravado.nome if gravado.nome != nome else "",
+                turma_anterior=nome_com_curso(gravado.turma) if mudou_de_turma else "",
+            )
+        )
+    listas["inativados"] = [
+        AlunoDaPrevia(aluno.matricula, aluno.nome)
+        for minuscula, aluno in gravados.items()
+        if minuscula not in nomes
+    ]
+
+    ativos = sum(a.ativo and a.turma_id == turma.pk for a in gravados.values())
+    return Previa(
+        **listas,
+        alerta_inativos=len(listas["inativados"]) * 100 > ativos * MAXIMO_DE_INATIVADOS,
+        assinatura=_assinar(turma, listas),
+    )
+
+
+def _assinar(turma, listas):
+    mostrado = {
+        categoria: [asdict(aluno) for aluno in alunos]
+        for categoria, alunos in listas.items()
+    }
+    conteudo = json.dumps([turma.pk, nome_com_curso(turma), mostrado])
+    return hashlib.sha256(conteudo.encode()).hexdigest()
+
+
+def _incluir_novos(turma, novos):
+    """Em ordem, pelo mesmo motivo de `_travar_alunos`."""
+    Aluno.objects.bulk_create(
+        [
+            Aluno(matricula=aluno.matricula, nome=aluno.nome, turma=turma)
+            for aluno in sorted(novos, key=lambda aluno: aluno.matricula.lower())
+        ],
+        # Outra gravação pode incluir a mesma matrícula neste instante. Ignorar e contar
+        # evita o erro do banco, que levaria a matrícula para o log do PostgreSQL.
+        ignore_conflicts=True,
+    )
+    matriculas = [aluno.matricula for aluno in novos]
+    if Aluno.objects.filter(pk__in=matriculas, turma=turma).count() != len(novos):
+        raise RegraDeCadastro(
+            "Outra pessoa incluiu um destes alunos agora e nada foi gravado."
+            " Confira a prévia atual antes de confirmar."
+        )

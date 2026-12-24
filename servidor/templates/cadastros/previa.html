@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block titulo %}Importar alunos{% endblock %}
+{% block conteudo %}
+<div><h1>Importar alunos</h1><p class="m-0 text-secondary">Confira antes de confirmar. Nada foi gravado ainda.</p></div>
+{% if recusa %}<div class="alert alert-danger" role="alert">{{ recusa }}</div>{% endif %}
+<div class="card"><div class="card-body">
+  <dl class="escolhido">
+    <div><dt>Curso</dt><dd class="nome">{{ turma.curso.nome }}</dd></div>
+    <div><dt>Turma</dt><dd class="nome">{{ turma.nome }}</dd></div>
+    <div><dt>Modelo da planilha</dt><dd>{{ modelo }}</dd></div>
+  </dl>
+</div></div>
+<div class="card"><div class="card-body d-flex flex-column gap-3">
+  <h2>O que vai mudar</h2>
+  <ul class="contagem">
+    <li><strong>{{ previa.sem_mudanca|length }}</strong>sem mudança</li>
+    <li><strong class="text-primary">{{ previa.novos|length }}</strong>aluno{{ previa.novos|pluralize }} novo{{ previa.novos|pluralize }}</li>
+    <li><strong>{{ previa.de_outra_turma|length }}</strong>de outra turma</li>
+    <li><strong>{{ previa.reativados|length }}</strong>reativado{{ previa.reativados|pluralize }}</li>
+    <li><strong>{{ previa.atualizados|length }}</strong>com nome corrigido</li>
+    <li><strong class="text-danger">{{ previa.inativados|length }}</strong>{{ previa.inativados|pluralize:"ficará inativo,ficarão inativos" }}</li>
+  </ul>
+  {% if previa.novos or previa.de_outra_turma or previa.reativados or previa.atualizados or previa.inativados %}
+  {# No celular cada linha vira um bloco. #}
+  <table class="table table-borderless align-middle m-0" style="--bs-table-bg: transparent">
+    <thead><tr class="d-none d-md-table-row bg-body border-bottom">
+      <th class="p-3">Matrícula</th><th class="p-3">Nome</th><th class="p-3">Mudança</th>
+    </tr></thead>
+    <tbody>
+      {% for mudanca, alunos in mudancas %}{% for aluno in alunos %}
+      <tr class="d-block d-md-table-row py-2 border-bottom">
+        <td class="d-block d-md-table-cell px-md-3 py-1 py-md-2 nome">{{ aluno.matricula }}</td>
+        <td class="d-block d-md-table-cell px-md-3 py-1 py-md-2 fw-semibold nome">{{ aluno.nome }}</td>
+        <td class="d-block d-md-table-cell px-md-3 py-1 py-md-2 nome">{{ mudanca }}{% if aluno.turma_anterior %} {{ aluno.turma_anterior }}{% endif %}{% if aluno.nome_anterior %} <span class="d-block small text-secondary">Nome atual: {{ aluno.nome_anterior }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}{% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="m-0">Nenhum aluno vai mudar.</p>
+  {% endif %}
+  {% if previa.inativados %}<p class="m-0 text-secondary">Quem fica inativo some da tela do aluno, mas o histórico de refeições continua.</p>{% endif %}
+  <form method="post" class="d-flex flex-column gap-3">
+    {% csrf_token %}
+    <input type="hidden" name="assinatura" value="{{ previa.assinatura }}">
+    {% if previa.alerta_inativos %}
+    <div class="alert alert-warning">
+      <strong>Atenção: mais de 30% dos alunos ativos desta turma ficarão inativos.</strong> Confira se a planilha é mesmo desta turma.
+      <div class="caixas mt-2"><label><input class="form-check-input" type="checkbox" name="confirmou_inativos" required><span>Conferi a lista e quero deixar {{ previa.inativados|length }} aluno{{ previa.inativados|pluralize }} inativo{{ previa.inativados|pluralize }}.</span></label></div>
+    </div>
+    {% endif %}
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-primary" name="acao" value="confirmar">Confirmar importação</button>
+      <button class="btn btn-secondary" name="acao" value="cancelar" formnovalidate>Cancelar</button>
+    </div>
+  </form>
+</div></div>
+{% endblock %}

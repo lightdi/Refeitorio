@@ -17,6 +17,6 @@ def criar_app(configuracao=None):
     )
     app.config["TERMINAL_BACKUP_URL"] = os.environ.get("TERMINAL_BACKUP_URL", "")
     app.config.update(configuracao or {})
-    banco.preparar(app.config["TERMINAL_BANCO"])
+    banco.abrir_ou_recuperar(app.config["TERMINAL_BANCO"])
     app.register_blueprint(rotas)
     return app

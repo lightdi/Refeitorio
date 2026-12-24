@@ -3,6 +3,8 @@
 As funções novas são importadas dentro dos testes para cada critério falhar por si.
 """
 
+from itertools import product
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import DatabaseError, connection
@@ -11,6 +13,7 @@ from django.test.utils import CaptureQueriesContext
 from cadastros.excecoes import RegraDeCadastro
 from cadastros.models import Aluno, Curso, Importacao, Turma
 from cadastros.planilhas import LinhaAluno, PlanilhaInvalida, PlanilhaLida
+from cadastros.services import alterar_aluno
 
 pytestmark = pytest.mark.django_db
 
@@ -382,6 +385,46 @@ def test_ca07_banco_mudou_desde_a_previa_nada_e_gravado(
     assert nova != antiga
     confere_recusa(turma, cenario, usuario, antiga, confirmou_inativos=True)
     importar(turma, cenario, usuario, nova, confirmou_inativos=True)
+
+
+@pytest.mark.parametrize("ativo", [True, False], ids=["inativado", "reativado"])
+def test_ca13_situacao_em_outra_turma_mudou_desde_a_previa(turma, outra, usuario, ativo):
+    aluno = ("0001", "Aluna Exemplo Dantas")
+    criar(outra, aluno, ativo=ativo)
+    lida = planilha(aluno)
+    antiga = previa_de(turma, lida).assinatura
+
+    alterar_aluno(Aluno.objects.get(), nome=aluno[1], turma=outra, ativo=not ativo)
+
+    confere_recusa(turma, lida, usuario, antiga)
+    importar(turma, lida, usuario)
+    assert situacao("0001") == ("Aluna Exemplo Dantas", turma, True)
+
+
+def test_ca13_a_previa_diz_quem_vem_de_outra_turma_e_estava_inativo(turma, outra):
+    criar(outra, ("0001", "Aluno Exemplo 1"))
+    criar(outra, ("0002", "Aluno Exemplo 2"), ativo=False)
+
+    previa = previa_de(turma, planilha(*pares(2)))
+
+    assert separados(previa) == {"de_outra_turma": ["0001", "0002"]}
+    estavam = {aluno.matricula: aluno.estava_inativo for aluno in previa.de_outra_turma}
+    assert estavam == {"0001": False, "0002": True}
+
+
+def test_ca13_cada_mudanca_de_nome_turma_ou_situacao_aparece_na_previa(turma, outra):
+    """O mesmo aluno em cada situação de partida: são oito mudanças diferentes.
+
+    Duas assinaturas iguais seriam uma mudança que a prévia não mostra.
+    """
+    criar(turma, ("0001", "Aluno Exemplo 1"))
+    assinaturas = {}
+    for partida in product([turma, outra], [True, False], ["Aluno Exemplo 1", "Nome Antigo"]):
+        mudar_aluno("0001", **dict(zip(("turma", "ativo", "nome"), partida, strict=True)))
+        assinatura = previa_de(turma, planilha(*pares(1))).assinatura
+        assinaturas.setdefault(assinatura, []).append((partida[0].nome, *partida[1:]))
+
+    assert [iguais for iguais in assinaturas.values() if len(iguais) > 1] == []
 
 
 def test_ca07_mudanca_que_nao_afeta_a_previa_nao_atrapalha(turma, outra, usuario, cenario):

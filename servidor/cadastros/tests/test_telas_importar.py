@@ -10,6 +10,7 @@ import os
 import re
 import sys
 import time
+import tracemalloc
 from contextlib import contextmanager
 from datetime import timedelta
 from urllib.parse import urlsplit
@@ -19,6 +20,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.contrib.sessions.models import Session
 from django.core.files.uploadedfile import TemporaryUploadedFile
+from django.core.signals import request_started
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
@@ -399,6 +401,25 @@ def test_ca07_banco_mudou_mostra_a_previa_nova(navegador, turma):
     assert Aluno.objects.get(pk=AUSENTE[0]).ativo is False
 
 
+@pytest.mark.parametrize("ativo", [True, False], ids=["inativado", "reativado"])
+def test_ca13_a_tela_avisa_quem_volta_a_ficar_ativo(navegador, turma, outra, ativo):
+    aviso = "volta a ficar ativo"
+    criar(outra, DANTAS, ativo=ativo)
+    enviar(navegador, turma, [DANTAS])
+    pagina = abrir_previa(navegador)
+    assert "Turma Vizinha" in texto(pagina)
+    assert (aviso in texto(pagina).lower()) is not ativo
+
+    # Outra pessoa muda a situação antes da confirmação.
+    services.alterar_aluno(Aluno.objects.get(), nome=DANTAS[1], turma=outra, ativo=not ativo)
+    antes = retrato()
+    nova = navegador.post(PREVIA, confirmacao(pagina), follow=True)
+
+    assert retrato() == antes
+    assert DANTAS[1] in texto(nova)
+    assert (aviso in texto(nova).lower()) is ativo
+
+
 def test_contrato_turma_inativada_depois_da_previa_nao_da_erro_500(navegador, turma):
     enviar(navegador, turma, [DANTAS])
     dados = confirmacao(abrir_previa(navegador))
@@ -673,6 +694,54 @@ def test_contrato_arquivo_grande_e_recusado_sem_ir_para_o_disco(rigoroso, turma,
     assert gravados == []
     confere_envio_recusado(resposta)
     assert planilhas.ARQUIVO_GRANDE in texto(resposta)
+
+
+@pytest.mark.parametrize("campo_do_outro", ["planilha", "outro"])
+def test_contrato_mais_de_um_arquivo_e_recusado_com_mensagem(
+    navegador, turma, campo_do_outro
+):
+    dados = dados_do_envio(turma, arquivo([DANTAS]))
+    segundo = dados_do_envio(turma, arquivo([LIMA]))["planilha"]
+    if campo_do_outro == "planilha":
+        dados["planilha"] = [dados["planilha"], segundo]
+    else:
+        dados[campo_do_outro] = segundo
+
+    resposta = navegador.post(IMPORTAR, dados)
+
+    confere_envio_recusado(resposta)
+    # O que a tela diz a mais do que antes do envio é a mensagem.
+    assert texto(resposta) != texto(escolha(navegador))
+
+
+@pytest.mark.parametrize("campo_do_outro", ["planilha", "outro"])
+def test_contrato_so_o_primeiro_arquivo_ocupa_memoria(navegador, turma, campo_do_outro):
+    mega = 1024 * 1024
+    conteudo = arquivo([DANTAS]).ljust(2 * mega, b"\0")
+    arquivos = [dados_do_envio(turma, conteudo)["planilha"] for _ in range(10)]
+    dados = dados_do_envio(turma, conteudo)
+    if campo_do_outro == "planilha":
+        dados["planilha"] = arquivos
+    else:
+        dados |= {f"outro{n}": extra for n, extra in enumerate(arquivos)}
+    inicio = []
+
+    def pedido_chegou(**_):
+        # O corpo que o teste montou já está na memória e não conta.
+        tracemalloc.reset_peak()
+        inicio.append(tracemalloc.get_traced_memory()[0])
+
+    request_started.connect(pedido_chegou)
+    tracemalloc.start()
+    try:
+        navegador.post(IMPORTAR, dados)
+        pico = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+        request_started.disconnect(pedido_chegou)
+
+    # Um arquivo de 2 MB, com folga. Os dez passariam de 20 MB.
+    assert (pico - inicio[0]) / mega < 8
 
 
 def test_contrato_envio_e_confirmacao_exigem_o_token_do_formulario(rigoroso, turma):

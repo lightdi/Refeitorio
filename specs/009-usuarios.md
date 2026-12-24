@@ -1,7 +1,7 @@
 # 009: cadastro de usuários
 
 - **Fase:** 1
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 008
 - **Pode ser paralelo com:** 012
 

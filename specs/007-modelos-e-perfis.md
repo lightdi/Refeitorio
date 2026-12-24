@@ -1,7 +1,7 @@
 # 007: modelos e perfis da fase 1
 
 - **Fase:** 1
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** fase 0
 - **Pode ser paralelo com:** 012
 

@@ -1,7 +1,7 @@
 # 008: entrar, sair e menu
 
 - **Fase:** 1
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 007
 - **Pode ser paralelo com:** 012
 

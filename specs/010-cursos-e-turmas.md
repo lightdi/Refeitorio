@@ -1,7 +1,7 @@
 # 010: refeitórios, cursos e turmas
 
 - **Fase:** 1
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 008
 - **Pode ser paralelo com:** 012
 

@@ -1,7 +1,7 @@
 # 012: leitura da planilha
 
 - **Fase:** 1
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** fase 0
 - **Pode ser paralelo com:** 007, 008, 009, 010 ou 011
 

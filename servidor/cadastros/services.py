@@ -1,9 +1,12 @@
+import unicodedata
+
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Count, Prefetch, Q
 from psycopg.errors import DeadlockDetected, UniqueViolation
 
 from cadastros.excecoes import RegraDeCadastro
 from cadastros.models import Aluno, Curso, Refeitorio, Turma
+from cadastros.planilhas import MAXIMO_DA_MATRICULA
 
 # Dados fictícios: cursos, turmas e sobrenomes do protótipo em docs/tela-aluno/.
 REFEITORIOS_FICTICIOS = ["Sede", "São Gonçalo"]
@@ -142,13 +145,18 @@ def _travar(objeto):
     return type(objeto).objects.select_for_update(no_key=True).get(pk=objeto.pk)
 
 
-def _gravar(objeto, nome, mensagem_repetido):
-    objeto.nome = limpar_nome(nome)
-    if not objeto.nome:
+def _validar_nome(modelo, texto):
+    nome = limpar_nome(texto)
+    if not nome:
         raise RegraDeCadastro("Informe o nome.")
-    limite = objeto._meta.get_field("nome").max_length
-    if len(objeto.nome) > limite:
+    limite = modelo._meta.get_field("nome").max_length
+    if len(nome) > limite:
         raise RegraDeCadastro(f"O nome pode ter no máximo {limite} caracteres.")
+    return nome
+
+
+def _gravar(objeto, nome, mensagem_repetido):
+    objeto.nome = _validar_nome(type(objeto), nome)
     try:
         with transaction.atomic():
             objeto.save()
@@ -159,3 +167,113 @@ def _gravar(objeto, nome, mensagem_repetido):
             raise RegraDeCadastro(mensagem_repetido) from erro
         raise
     return objeto
+
+
+# Alunos
+
+
+class MatriculaRepetida(RegraDeCadastro):
+    """Traz o `aluno` que já tem a matrícula, para a tela levar a ele."""
+
+    def __init__(self, aluno):
+        super().__init__(f"Já existe um aluno com a matrícula {aluno.matricula}.")
+        self.aluno = aluno
+
+
+def buscar_alunos(*, curso=None, turma=None, situacao="ativos", busca=""):
+    """Por nome e, nos iguais, por matrícula. Com `busca`, devolve uma lista."""
+    alunos = Aluno.objects.select_related("turma__curso").order_by("nome", "matricula")
+    if turma:
+        alunos = alunos.filter(turma=turma)
+    elif curso:
+        alunos = alunos.filter(turma__curso=curso)
+    if situacao != "todos":
+        alunos = alunos.filter(ativo=situacao != "inativos")
+
+    procurado = _simplificar(busca)
+    if not procurado:
+        return alunos
+    # Em Python, porque o PostgreSQL só ignora acentos com uma extensão. São centenas.
+    return [
+        aluno
+        for aluno in alunos
+        if procurado in _simplificar(aluno.nome)
+        or procurado in _simplificar(aluno.matricula)
+    ]
+
+
+def _simplificar(texto):
+    """Sem acento e sem diferença de maiúsculas. Mantém um espaço entre as palavras."""
+    decomposto = unicodedata.normalize("NFD", limpar_nome(texto))
+    return "".join(c for c in decomposto if not unicodedata.combining(c)).casefold()
+
+
+def validar_matricula(texto):
+    """Devolve a matrícula nova limpa, com a caixa mantida, ou levanta RegraDeCadastro."""
+    matricula = texto.strip()
+    if not matricula:
+        raise RegraDeCadastro("Informe a matrícula.")
+    if not matricula.isprintable():
+        raise RegraDeCadastro("A matrícula tem um caractere invisível.")
+    if not (matricula.isascii() and matricula.isalnum()):
+        raise RegraDeCadastro(
+            "A matrícula só pode ter letras sem acento e números, sem espaço no meio."
+        )
+    if len(matricula) > MAXIMO_DA_MATRICULA:
+        raise RegraDeCadastro(
+            f"A matrícula pode ter no máximo {MAXIMO_DA_MATRICULA} caracteres."
+        )
+    # Só com letras, poderia ser igual a um endereço, como `/alunos/novo/`.
+    if matricula.isalpha():
+        raise RegraDeCadastro("A matrícula precisa ter ao menos um número.")
+    return matricula
+
+
+def validar_nome_de_aluno(texto):
+    """Devolve o nome limpo ou levanta RegraDeCadastro."""
+    nome = _validar_nome(Aluno, texto)
+    if not nome.isprintable():
+        raise RegraDeCadastro("O nome tem um caractere invisível.")
+    return nome
+
+
+# Nos dois a seguir, a turma fica travada até o fim: `salvar_turma` não a inativa no
+# mesmo instante. Sempre a turma antes do aluno, para dois salvamentos não se travarem.
+
+
+@transaction.atomic
+def incluir_aluno(*, matricula, nome, turma):
+    aluno = Aluno(matricula=validar_matricula(matricula), nome=validar_nome_de_aluno(nome))
+    aluno.turma = _travar(turma)
+    _exigir_turma_ativa(aluno.turma)
+    try:
+        with transaction.atomic():
+            # Sem `force_insert`, o Django alteraria o aluno que já existe.
+            aluno.save(force_insert=True)
+    except IntegrityError as erro:
+        # Quem decide é o banco, como em `_gravar`.
+        if isinstance(erro.__cause__, UniqueViolation):
+            existente = Aluno.objects.get(matricula__iexact=aluno.matricula)
+            raise MatriculaRepetida(existente) from erro
+        raise
+    return aluno
+
+
+@transaction.atomic
+def alterar_aluno(aluno, *, nome, turma, ativo):
+    nome = validar_nome_de_aluno(nome)
+    turma = _travar(turma)
+    aluno = _travar(aluno)
+    # O inativo pode continuar na turma inativa em que já está, mas não ir para outra.
+    if ativo or turma.pk != aluno.turma_id:
+        _exigir_turma_ativa(turma)
+    aluno.nome = nome
+    aluno.turma = turma
+    aluno.ativo = ativo
+    aluno.save()
+    return aluno
+
+
+def _exigir_turma_ativa(turma):
+    if not turma.ativa:
+        raise RegraDeCadastro("A turma está inativa. Escolha uma turma ativa.")

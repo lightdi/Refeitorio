@@ -200,3 +200,11 @@ h2 { margin: 0; font-size: 19px; line-height: 1.3; font-weight: 700; }
 .formulario .form-label { margin-bottom: 4px; font-size: 14px; font-weight: 600; color: #3F4B44; }
 .formulario .form-text ul { margin: 0; padding-left: 18px; }
 .formulario .errorlist { margin: 4px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 600; color: var(--vermelho); }
+
+/* Filtros de uma lista */
+
+.filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; gap: 14px; }
+.filtros label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 14px; font-weight: 600; color: #3F4B44; }
+
+/* O título de editar aluno traz a matrícula, que pode ter 30 caracteres sem espaço. */
+h1 { overflow-wrap: anywhere; }

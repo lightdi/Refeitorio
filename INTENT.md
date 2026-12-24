@@ -146,7 +146,8 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 ## Pendências técnicas
 
 - **Fase 1:** limpar espaços sobrando em nomes e matrículas, no cadastro e na importação. Hoje "Informática " é aceito como outro curso.
-- **Fase 1:** conferir se o Caddy serve os estáticos de verdade, quando entrar o Bootstrap.
-- **Antes da fase 5:** cookies seguros e HSTS.
+- **Fase 3:** índice para achar os registros não enviados. Sem ele, o terminal lê a tabela inteira a cada envio.
+- **Fase 5:** a instalação no TV Box precisa garantir o pacote `tzdata`. Sem ele, o terminal não sobe. Medir no aparelho quanto demora a conferência do banco ao ligar.
+- **Antes da fase 5:** cookies seguros, HSTS e `Cache-Control: no-store` nas páginas com dados, para o botão Voltar não mostrar nada depois de sair.
 - **Antes da fase 5:** prazo curto de conexão com o banco. Com ele travado, `/saude/` demora cerca de 30 segundos e devolve 500 em vez de 503.
 - **Antes da fase 5:** limite de tentativas ao entrar. O sistema ficará na internet com dados de menores.

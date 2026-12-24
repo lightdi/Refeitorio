@@ -1,7 +1,7 @@
 # 005: base do terminal
 
 - **Fase:** 0
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 001
 - **Pode ser paralelo com:** 002, 003 ou 004
 

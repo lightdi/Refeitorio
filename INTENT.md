@@ -14,7 +14,7 @@ O registro não dá benefício nem bloqueia ninguém. Por isso o aluno não faz 
 
 | Quem | O que faz |
 |---|---|
-| Aluno | Marca se vai almoçar ou não, no terminal da fila |
+| Aluno | Marca que vai almoçar, no terminal da fila |
 | Perfil Cardápio (provavelmente a nutricionista) | Cadastra itens, fotos e cardápios |
 | Perfil Alunos (setor pedagógico ou administrativo) | Cadastra cursos e turmas, importa planilhas |
 | Superusuário | Criado na instalação. Cadastra os outros usuários e os terminais |
@@ -36,10 +36,10 @@ O campus tem dois refeitórios, a 17 km um do outro: **Sede** e **São Gonçalo*
 
 - Visual aprovado em `docs/tela-aluno/`: barra verde "Refeitório Estudantil", escolha de curso e de turma, lista à esquerda, barra de rolagem com botões e cardápio do dia fixo à direita.
 - A tela abre no último curso e na última turma usados.
-- Cada aluno aparece com nome, matrícula e os botões "Não" e "Almoçar".
-- Os dois botões abrem uma confirmação com o nome bem grande. Ela fecha sozinha depois de 10 segundos, sem gravar nada.
+- Cada aluno aparece com nome, os 4 últimos dígitos da matrícula e o botão "Almoçar". Não há botão "Não": quem não vai comer não está na fila.
+- "Almoçar" e "Desfazer" abrem uma confirmação com o nome bem grande. Ela fecha sozinha depois de 10 segundos, sem gravar nada.
 - Depois de confirmar, aparece "Registrado", a turma continua a mesma e a lista volta para o topo.
-- Quem já registrou desce para o fim da lista, apagado, com o botão "Trocar".
+- Quem já registrou desce para o fim da lista, apagado, com o botão "Desfazer". Quem desfaz volta a ficar pendente.
 - A refeição em vigor aparece bem visível. Por enquanto é sempre almoço, o dia todo.
 - Dia sem cardápio mostra "Cardápio não cadastrado" e o registro continua funcionando.
 
@@ -125,12 +125,12 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 5. Qual VPS e qual endereço serão usados?
 6. Por quanto tempo guardar os registros individuais? Vale consultar o encarregado de dados do instituto.
 7. **Fase 2.** Qual é o modelo do TV Box, a memória e a versão do Armbian? Suposição atual: Python 3.11 ou mais novo.
-8. **Fase 1.** Na virada do ano, quase toda turma vai passar de 30% de inativos, e o alerta perde o valor. Sugestão: importar do último ano para o primeiro, ou criar um modo próprio.
+8. **Respondida.** Na virada do ano, importar do último ano para o primeiro. Assim quem passou de ano já saiu da turma antiga quando ela é importada, e o alerta de 30% dispara só na turma do último ano. A tela de importação traz essa orientação.
 9. **Respondida para o primeiro modelo:** a matrícula vem como texto, com 12 dígitos. Conferir em cada modelo novo.
-10. **Fase 2.** O botão "Não" faz sentido na fila, onde só está quem vai comer? Sugestão: deixar só "Almoçar" e uma opção de desfazer.
-11. **Fase 2.** Nome completo e matrícula de menores ficam visíveis a quem passar pela fila. Sugestão: mostrar só o final da matrícula.
+10. **Respondida.** O botão "Não" saiu. Fica só "Almoçar", com "Desfazer" para corrigir engano.
+11. **Respondida.** A tela do aluno mostra só os 4 últimos dígitos da matrícula.
 12. **Fase 2.** Ajustar a data para o futuro, por engano, trava o terminal: a data certa passa a ser anterior ao último registro. Falta um limite máximo.
 13. **Fase 3.** Com a data muito errada, o HTTPS falha e o terminal não consegue acertar a hora pelo servidor. Sugestão: usar NTP antes. A rede do campus libera a porta UDP 123?
 14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?
 15. **Respondida.** O primeiro modelo não traz a turma: vale a escolhida na tela. Contra engano, bastam a prévia, que mostra quem vem de outra turma, e a segunda confirmação acima de 30% de inativos.
-16. **Fase 1.** Os modelos de planilha ficam no código, com teste, ou o superusuário cadastra pela tela? Sugestão: no código.
+16. **Respondida.** Os modelos de planilha ficam no código, cada um com teste.

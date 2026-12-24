@@ -1,7 +1,7 @@
 # 001: esqueleto das duas aplicações
 
 - **Fase:** 0
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** nenhum
 - **Pode ser paralelo com:** nenhum
 

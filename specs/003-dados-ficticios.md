@@ -1,7 +1,7 @@
 # 003: dados fictícios do servidor
 
 - **Fase:** 0
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 002
 - **Pode ser paralelo com:** 005
 

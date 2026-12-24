@@ -596,12 +596,8 @@ def test_ca08_linha_vazia_nao_conta_no_limite(formato):
     assert len(ler(GERADORES[formato](linhas)).linhas) == 1000
 
 
-# O spec não diz se 2 MB são 2.000.000 ou 2 x 1024 x 1024 bytes. Os dois testes
-# valem para as duas leituras.
-
-
 def test_ca08_arquivo_de_2_mb_e_aceito():
-    assert como_tuplas(ler(xlsx_com_tamanho(2_000_000))) == ESPERADO
+    assert como_tuplas(ler(xlsx_com_tamanho(2 * 1024 * 1024))) == ESPERADO
 
 
 def test_ca08_arquivo_acima_de_2_mb_e_recusado():

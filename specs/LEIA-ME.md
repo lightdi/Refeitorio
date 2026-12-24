@@ -1,6 +1,6 @@
 # Do intent ao código
 
-A sessão principal do Claude Code coordena. Ela conversa com o responsável, escreve os specs e chama os agentes. O `testador` e o `codificador` estão em `.claude/agents/`.
+A sessão principal do Claude Code coordena. Ela conversa com o responsável, escreve os specs e chama os agentes. O `testador`, o `codificador` e o `revisor` estão em `.claude/agents/`.
 
 ## 1. Questionar o intent
 
@@ -27,14 +27,17 @@ Antes de escrever qualquer spec de uma fase:
 2. O **testador** escreve os testes, vê falharem e faz commit.
 3. A sessão principal confere se cada critério de aceite tem teste e se as falhas são pelo motivo certo.
 4. O **codificador** escreve o código até tudo passar e faz commit.
-5. A sessão principal confere, sem confiar só no relato:
+5. O **revisor** confere, sem confiar no relato dos outros dois:
    - roda todos os testes;
    - compara os commits e confirma que o codificador não mexeu em teste;
    - confirma que só mudaram os arquivos previstos;
-   - abre a tela, quando houver.
-6. Tudo certo: junta ao `development` e muda a situação do spec para "Pronto".
+   - procura defeito, dado pessoal e segredo.
+6. Aprovado: o revisor abre o PR para o `development` e junta por `.claude/scripts/juntar-pr.sh`, que recusa qualquer outro destino. Reprovado: a lista de defeitos volta para o testador, que escreve o teste que reproduz cada um, e depois para o codificador.
+7. A sessão principal roda todos os testes no `development` depois da junção, abre a tela, quando houver, e muda a situação do spec para "Pronto".
 
-Os dois agentes nunca trabalham ao mesmo tempo no mesmo spec.
+O PR do `development` para o `main`, no fim de cada fase, é aberto só quando o responsável pedir, e só ele faz a junção.
+
+Dois agentes nunca trabalham ao mesmo tempo no mesmo spec.
 
 Se o codificador contestar um teste, a sessão principal decide pelo spec. Teste errado volta para o testador. Spec errado volta para o responsável. Depois de três idas e vindas no mesmo spec, pare e pergunte.
 

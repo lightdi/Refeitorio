@@ -68,7 +68,7 @@ O caminho é sempre: **intent, dúvidas, specs, testes, código**. O passo a pas
 1. Questione o `INTENT.md` e resolva as dúvidas com o responsável antes de escrever spec.
 2. Escreva os specs só da fase atual, pequenos e desacoplados, e espere o ok.
 3. Para cada spec aprovado, chame o agente `testador` e só depois o `codificador`.
-4. Confira você mesmo o resultado dos dois antes de juntar ao `development`.
+4. Depois chame o `revisor`. Ele confere, abre o PR para o `development` e junta se estiver tudo certo. Nenhum agente junta ao `main`: isso é só do responsável.
 5. Use paralelo só entre specs independentes.
 
 - O trabalho acontece no `development`, com um branch `spec/NNN` por funcionalidade. O `main` só recebe uma fase inteira, depois do ok do responsável.

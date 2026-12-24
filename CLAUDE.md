@@ -1,9 +1,10 @@
 # Refeitório Estudantil: IFSertãoPB, Campus Sousa
 
-Sistema que registra quem almoça nos dois refeitórios do campus, Sede e São Gonçalo, a 17 km um do outro. São duas aplicações:
+Sistema que registra quem almoça nos dois refeitórios do campus, Sede e São Gonçalo, a 17 km um do outro. São duas aplicações principais e um serviço de apoio:
 
 - **`servidor/`**: Django + PostgreSQL, em contêiner numa VPS. Área administrativa, API de sincronização e relatórios.
 - **`terminal/`**: Flask + SQLite, direto no Armbian do TV Box, sem Docker, um por refeitório. Só a tela do aluno, em modo quiosque.
+- **`backup/`** (fase 3, ainda não existe): serviço simples na rede local de cada refeitório. Só guarda e devolve os dados do terminal.
 
 Leia antes de codar:
 

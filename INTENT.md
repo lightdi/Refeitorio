@@ -55,7 +55,8 @@ Toda vez que o TV Box liga, a data e a hora são conferidas antes de a tela do a
 6. Se a internet voltar durante essa etapa, o terminal acerta a hora sozinho e abre a tela do aluno.
 7. Enquanto a data não for confirmada, nenhum aluno registra.
 8. O ajuste só existe ao ligar. O aluno não chega a ele pela tela da fila.
-9. Se a internet voltar depois e a hora do servidor for diferente, o terminal acerta o relógio e corrige pela mesma diferença os registros feitos desde que ligou.
+9. Se a internet voltar depois e a hora do servidor for diferente, o terminal acerta o relógio e corrige os registros feitos desde que ligou. Para isso, cada registro guarda há quanto tempo o aparelho estava ligado, o que funciona mesmo se o sistema acertar o relógio antes.
+10. Almoços gravados com a data errada, corrigida só depois de desligar, vão ao servidor separados e fora dos relatórios. Alguém do perfil Alunos informa o dia certo, e aí eles contam.
 
 Para implementar: o Flask não muda a hora sozinho. Ele chama um script próprio, liberado no `sudo` só para esse fim, que valida a data e usa o `timedatectl`. O ajuste manual exige desligar a sincronização automática de hora antes e religar depois.
 
@@ -130,13 +131,13 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 9. **Respondida para o primeiro modelo:** a matrícula vem como texto, com 12 dígitos. Conferir em cada modelo novo.
 10. **Respondida.** O botão "Não" saiu. Fica só "Almoçar", com "Desfazer" para corrigir engano.
 11. **Respondida.** A tela do aluno mostra só os 4 últimos dígitos da matrícula.
-12. **Fase 2.** Decidido no spec 018: a data aceita vai até 120 dias depois do último registro ou da última sincronização, e voltar para antes deles pede uma segunda confirmação. Falta decidir o que fazer se o terminal ficar mais de 120 dias parado e sem internet, como numa greve: hoje só um técnico resolve.
-13. **Fase 3.** Com a data muito errada, o HTTPS falha e o terminal não consegue acertar a hora pelo servidor. Sugestão: usar NTP antes. A rede do campus libera a porta UDP 123?
+12. **Fase 2.** Decidido no spec 018: a data aceita vai até 120 dias depois do último registro ou da última sincronização, e voltar para antes deles pede uma segunda confirmação. Passar dos 120 dias, como depois de uma greve, também pede essa confirmação, até 5 anos à frente (spec 024).
+13. **Fase 3.** Com a data muito errada, o HTTPS falha e o terminal não consegue acertar a hora pelo servidor. Decidido: o NTP do próprio sistema tenta primeiro. Se a rede do campus bloquear a porta UDP 123, alguém ajusta a data à mão uma vez, o HTTPS passa a funcionar e o servidor acerta o resto.
 14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?
 15. **Respondida.** O primeiro modelo não traz a turma: vale a escolhida na tela. Contra engano, bastam a prévia, que mostra quem vem de outra turma, e a segunda confirmação acima de 30% de inativos.
 16. **Respondida.** Os modelos de planilha ficam no código, cada um com teste.
 17. **Respondida.** Cada terminal tem na configuração o endereço do servidor e o do backup, que pode estar habilitado ou não. Assim cada refeitório pode usar uma máquina própria ou a mesma. O serviço de backup fica para depois.
-18. **Fase 3.** Além da rotina de 5 minutos, enviar logo depois de cada registro, em segundo plano? Sugestão: sim.
+18. **Fase 3.** Decidido no spec 025: além da rotina de 5 minutos, envia em segundo plano cerca de 10 segundos depois de um registro.
 19. **Fase 2.** Decidido no spec 017: guardar o arquivo estragado à parte e começar um banco novo.
 20. **Respondida.** Dá para incluir, corrigir o nome, trocar de turma e inativar um aluno à mão, além da planilha.
 21. **Respondida.** Um usuário pode ter os dois perfis, Cardápio e Alunos.
@@ -146,12 +147,8 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 ## Pendências técnicas
 
 - **Fase 1:** limpar espaços sobrando em nomes e matrículas, no cadastro e na importação. Hoje "Informática " é aceito como outro curso.
-- **Fase 3:** índice para achar os registros não enviados. Sem ele, o terminal lê a tabela inteira a cada envio.
-- **Fase 3:** a hora do registro é lida antes de esperar a trava do banco. Em dois toques opostos no mesmo instante, a última mudança pode ficar com a hora mais antiga, e o servidor escolheria a errada.
-- **Fase 3:** a tela do aluno só recarrega o cardápio e as turmas na virada do dia ou ao reabrir. A sincronização precisa avisar a tela. Também falta definir onde ficam as fotos sincronizadas.
 - **Antes de importar planilha real na VPS:** uma prévia abandonada deixa nome e matrícula na tabela de sessões até a pessoa voltar à importação. Falta uma limpeza periódica no servidor, a cada poucos minutos.
 - **Antes da fase 5:** cerca de 1% dos estragos de um único bit passam pelo `quick_check`, e o terminal sobe com alguma função dando erro. Comparar, ao ligar, a estrutura do banco com a esperada, sem tratar banco antigo como corrompido.
-- **Fase 3:** registros feitos com a data adiantada por engano ficam no dia errado, e nesse dia os alunos aparecerão como já registrados. Decidir como corrigir.
 - **Fase 5:** conferir no TV Box o ajuste do relógio de verdade: versão do systemd, se existe serviço de hora automática e quanto demora o `set-ntp`. Até aqui, ele só foi testado com um substituto.
 - **Fase 5:** o quiosque só pode abrir a tela depois que `/saude/` responder. Sem isso, o navegador fica preso no erro dele.
 - **Fase 5:** o fuso do Armbian precisa ser `America/Fortaleza`, porque o ajuste da data usa o fuso do sistema.

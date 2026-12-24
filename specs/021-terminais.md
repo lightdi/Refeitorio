@@ -1,0 +1,39 @@
+# 021: cadastro de terminais e token
+
+- **Fase:** 3
+- **Situação:** Rascunho
+- **Depende de:** 020
+- **Pode ser paralelo com:** 024
+
+## Objetivo
+
+O superusuário cadastra os terminais e gera o token de cada um. Sem ele, nenhum aparelho sincroniza.
+
+## Contrato
+
+- Rotas `/terminais/`, `/terminais/novo/` e `/terminais/<id>/`, só para o superusuário, com item no menu.
+- O token tem ao menos 256 bits, aparece uma única vez, ao ser gerado, e só o resumo SHA-256 fica no banco. Gerar outro invalida o anterior na hora. Revogar deixa o terminal sem token.
+- `refeicoes.services.terminal_do_token(token)`: devolve o terminal ativo ou `None`.
+- A lista mostra refeitório, situação, última sincronização e recusados. Terminal ativo sem sincronizar há mais de 24 horas aparece como "Sem contato".
+
+## Critérios de aceite
+
+- **CA-01:** Dado um terminal novo, quando gero o token, então ele aparece uma vez e não aparece de novo ao recarregar.
+- **CA-02:** Dado um token gerado, então ele não está no banco nem no log, só o resumo.
+- **CA-03:** Dado um token trocado, revogado, vazio ou de terminal inativo, então `terminal_do_token` devolve `None`.
+- **CA-04:** Dados os perfis Cardápio e Alunos, então qualquer rota responde 403, por GET e POST.
+- **CA-05:** Dado um terminal com registro, quando troco o refeitório dele, então os registros antigos continuam no refeitório de antes.
+- **CA-06:** (conferido à mão) As telas seguem `9-usuarios.png`.
+
+## Arquivos
+
+- Criar: serviços, telas, templates e testes em `servidor/refeicoes/`
+- Alterar: `servidor/config/urls.py`, `servidor/contas/menu.py`
+
+## Fora deste spec
+
+- Recebimento dos registros (022).
+
+## Dúvidas
+
+Nenhuma.

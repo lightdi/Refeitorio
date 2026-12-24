@@ -13,6 +13,7 @@
 | Cardapio | data, refeicao, foto (opcional), itens em ordem | data + refeicao único |
 | Terminal | nome, refeitorio, hash do token, ativo, ultima_sincronizacao | |
 | Registro | id (UUID), aluno, turma, refeitorio, data, refeicao, tipo, vai_comer, registrado_em, recebido_em, terminal | aluno + data + refeicao + tipo único |
+| RegistroIncerto | os campos do Registro, com a data errada | resolvido quando alguém informa o dia ou descarta |
 | Importacao | turma, modelo, usuario, quando, totais | não guarda a planilha |
 
 - `refeicao`: `cafe`, `almoco` ou `janta`. A tela usa só `almoco` por enquanto.
@@ -59,7 +60,11 @@ No arquivo de exemplo, todas as células são texto, a matrícula tem 12 dígito
 
 ## Sincronização
 
-Uma chamada só, iniciada pelo terminal: `POST /api/v1/sincronizar`, com o token no cabeçalho.
+Iniciada sempre pelo terminal, com o token no cabeçalho `Authorization: Bearer`. A cada ciclo:
+
+1. `GET /api/v1/hora` dá a hora do servidor. O terminal acerta o relógio e corrige os registros **antes** de enviar.
+2. `POST /api/v1/sincronizar` envia os registros e recebe os dados.
+3. `GET /api/v1/fotos/<nome>` baixa só as fotos que faltam.
 
 Envio:
 
@@ -75,7 +80,8 @@ Envio:
       "refeicao": "almoco",
       "tipo": "presenca",
       "vai_comer": true,
-      "registrado_em": "2027-02-10T11:42:07-03:00"
+      "registrado_em": "2027-02-10T11:42:07-03:00",
+      "data_incerta": false
     }
   ]
 }
@@ -96,6 +102,7 @@ Resposta:
 - `dados` vem vazio se a versão não mudou. Se mudou, traz o pacote inteiro: cursos, turmas, alunos ativos e cardápios de hoje até 14 dias à frente. São poucas centenas de alunos, e mandar tudo evita controlar alteração por alteração.
 - O terminal troca os dados locais numa transação. Se o pacote vier incompleto, mantém o antigo.
 - As fotos são baixadas à parte, só as que faltam.
+- `data_incerta` marca o almoço gravado com a data errada do aparelho. O servidor o guarda à parte, fora dos relatórios, até alguém informar o dia certo.
 - O servidor aceita o mesmo registro várias vezes sem duplicar. Em conflito, vale o maior `registrado_em`, e o refeitório passa a ser o desse registro.
 - O terminal só marca como enviado se o registro não mudou desde o envio. Senão, perde a troca feita durante a chamada.
 - Recusado fica guardado e aparece no log. Nunca é apagado em silêncio.

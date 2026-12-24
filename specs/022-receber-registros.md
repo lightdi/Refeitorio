@@ -1,0 +1,44 @@
+# 022: API que recebe os registros
+
+- **Fase:** 3
+- **Situação:** Rascunho
+- **Depende de:** 021
+- **Pode ser paralelo com:** 024, 025, 029
+
+## Objetivo
+
+O servidor recebe os almoços de cada terminal, sem duplicar nem perder. Atende aos critérios de pronto 2 e 7.
+
+## Contrato
+
+- `GET /api/v1/hora`: `{"agora": ...}`. `POST /api/v1/sincronizar`: formato em `docs/regras-e-dados.md`, com `versao_dados` e `dados` nulos até o 023. As duas exigem o token e respondem 401 sem ele, sempre em JSON e sem sessão nem CSRF.
+- Até 500 registros por chamada; acima disso, 413. JSON fora do formato dá 400 e não grava nada.
+- Cada registro é avaliado sozinho: um recusado não impede os outros. Recusa com motivo: matrícula desconhecida, turma desconhecida, valor inválido, `data` diferente do dia de `registrado_em` em Fortaleza, ou `id` já usado por outro aluno, data, refeição ou tipo.
+- Aluno inativo ou que mudou de turma é aceito, e vale a turma enviada.
+- Mesmo aluno, data, refeição e tipo: vale o maior `registrado_em`, com o refeitório e o terminal dele. Se for igual, nada muda. Os dois `id` são aceitos.
+- Com `data_incerta`, ou com `registrado_em` mais de 5 minutos à frente da hora do servidor, vai para `RegistroIncerto`.
+- Nenhum nome ou matrícula vai para log.
+
+## Critérios de aceite
+
+- **CA-01:** Dado um envio repetido, quando chega de novo, então os mesmos `id` voltam em `aceitos` e nada se duplica.
+- **CA-02:** Dados dois envios simultâneos com os mesmos registros, em ordens diferentes, então os dois respondem 200 e há um registro de cada.
+- **CA-03:** Dado um registro mais antigo que o gravado, então é aceito e o gravado não muda, inclusive entre "Almoçar" e "Desfazer".
+- **CA-04:** Dado o mesmo aluno nos dois refeitórios no mesmo dia, então conta uma vez, no do registro mais recente.
+- **CA-05:** Dado um registro inválido entre válidos, então os válidos são gravados e o inválido volta com o motivo.
+- **CA-06:** Dado um registro com data incerta ou no futuro, então fica fora de `Registro`.
+- **CA-07:** Dado um token ausente, errado ou revogado, então 401 e nada é gravado.
+- **CA-08:** Dada uma sincronização, então `ultima_sincronizacao` e `recusados` do terminal são atualizados.
+
+## Arquivos
+
+- Criar: `servidor/refeicoes/api.py` e testes
+- Alterar: `servidor/refeicoes/services.py`, `servidor/config/urls.py`
+
+## Fora deste spec
+
+- Pacote de dados e fotos (023). Tela da data incerta (028).
+
+## Dúvidas
+
+Nenhuma.

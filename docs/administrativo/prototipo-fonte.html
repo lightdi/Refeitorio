@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Administrativo do refeitório</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap">
+<style>
+body{margin:0}
+.adm *{box-sizing:border-box}
+.adm h1{margin:0;font-size:28px;line-height:1.25;font-weight:800}
+.adm h2{margin:0;font-size:19px;line-height:1.3;font-weight:700}
+.adm p{margin:0}
+.adm button,.adm select,.adm input{font:inherit}
+.adm .b{min-height:44px;padding:0 18px;border:1px solid #A9B5AD;border-radius:8px;background:#fff;color:#17211B;font-weight:600;cursor:pointer}
+.adm .b1{border-color:#186B2E;background:#186B2E;color:#fff}
+.adm .b:disabled{border-color:#D3DED6;background:#E4EAE6;color:#55605A;cursor:default}
+.adm .c{width:100%;min-height:44px;padding:0 12px;border:1px solid #87958C;border-radius:8px;background:#fff;color:#17211B}
+.adm label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;color:#3F4B44}
+.adm .cx{padding:20px;border:1px solid #D3DED6;border-radius:10px;background:#fff;min-width:0}
+.adm .t{width:100%;min-width:640px;border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px}
+.adm .t th,.adm .t td{padding:11px 12px;border-bottom:1px solid #DDE5DF;text-align:left;vertical-align:middle;font-weight:400}
+.adm .t thead th{font-size:14px;font-weight:700;color:#3F4B44;background:#EEF3EF}
+.adm .t tbody th{font-weight:600}
+.adm .t tbody tr:last-child th,.adm .t tbody tr:last-child td{border-bottom:0}
+</style>
+</helmet>
+<div class="adm" style="min-height: 100%; background: #F3F6F4; color: #17211B; font-family: 'Open Sans', Arial, sans-serif; font-size: 16px; line-height: 1.45">
+
+<header style="min-height: 68px; padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; background: #186B2E; color: #FFFFFF">
+<img src="/_blob/257a28718a0366c5759270d3e6a5b7a0" alt="Instituto Federal" style="width: 38px; height: 48px; object-fit: cover; border-radius: 5px">
+<div style="flex: 1 1 220px"><div style="font-size: 20px; line-height: 1.25; font-weight: 800">Refeitório Estudantil</div><div style="font-size: 14px">IFSertãoPB, Campus Sousa</div></div>
+<div style="font-size: 15px">{{perfilNome}}</div>
+<button type="button" style="min-height: 44px; padding: 0 14px; border: 1px solid #FFFFFF; border-radius: 8px; background: transparent; color: #FFFFFF; font-weight: 600; cursor: pointer">Sair</button>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start">
+<nav aria-label="Menu" style="flex: 1 1 200px; padding: 20px 12px; display: flex; flex-wrap: wrap; gap: 4px">
+<sc-for list="{{menu}}" as="m" hint-placeholder-count="6">
+<button type="button" onClick="{{m.ir}}" aria-current="{{m.atual}}" style="flex: 1 1 150px; min-height: 46px; padding: 0 14px; border: 0; border-radius: 8px; background: {{m.fundo}}; color: {{m.cor}}; font-weight: 600; text-align: left; cursor: pointer">{{m.nome}}</button>
+</sc-for>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 24px 24px 40px; display: flex; flex-direction: column; gap: 18px">
+
+<sc-if value="{{ePainel}}" hint-placeholder-val="{{ true }}">
+<div><h1>Painel</h1><p style="color: #4B5A50">Almoço de sexta-feira, 18/12/2026</p></div>
+<div role="status" style="padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border: 1px solid #C99A2E; border-radius: 10px; background: #FFF6DC"><span style="flex: 1 1 280px"><strong>Falta o cardápio da próxima semana.</strong> A tela do aluno vai mostrar "Cardápio não cadastrado" a partir de segunda.</span><button type="button" class="b" onClick="{{irCardapio}}">Cadastrar cardápio</button></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px">
+<div class="cx"><div style="color: #4B5A50">Vão almoçar</div><div style="font-size: 38px; line-height: 1.2; font-weight: 800; color: #186B2E">247</div><div style="font-size: 14px; color: #4B5A50">47% dos 530 alunos ativos</div></div>
+<div class="cx"><div style="color: #4B5A50">Marcaram que não vão</div><div style="font-size: 38px; line-height: 1.2; font-weight: 800">62</div><div style="font-size: 14px; color: #4B5A50">12% dos alunos</div></div>
+<div class="cx"><div style="color: #4B5A50">Sem registro</div><div style="font-size: 38px; line-height: 1.2; font-weight: 800">221</div><div style="font-size: 14px; color: #4B5A50">Não passaram pelo terminal</div></div>
+<div class="cx"><div style="color: #4B5A50">Terminais</div><div style="margin: 6px 0; font-size: 22px; line-height: 1.3; font-weight: 800">✓ 2 conectados</div><div style="font-size: 14px; color: #4B5A50">Sede às 12:40, São Gonçalo às 12:38</div></div>
+</div>
+<section class="cx" style="display: flex; flex-direction: column; gap: 14px">
+<h2>Refeições nas últimas duas semanas</h2>
+<div style="height: 230px; display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid #87958C">
+<sc-for list="{{ultimos}}" as="d" hint-placeholder-count="10"><div title="{{d.dica}}" style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px"><span style="font-size: 14px; font-weight: 600">{{d.v}}</span><div style="width: 100%; max-width: 44px; height: {{d.alt}}; border-radius: 4px 4px 0 0; background: #2E8B4A"></div></div></sc-for>
+</div>
+<div style="display: flex; gap: 10px"><sc-for list="{{ultimos}}" as="d" hint-placeholder-count="10"><div style="flex: 1; font-size: 13px; line-height: 1.3; text-align: center; color: #4B5A50">{{d.sem}}<br>{{d.data}}</div></sc-for></div>
+</section>
+</sc-if>
+
+<sc-if value="{{eCardapio}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><div style="flex: 1 1 260px"><h1>Cardápio</h1><p style="color: #4B5A50">Semana de 14/12 a 18/12/2026</p></div><button type="button" class="b">Semana anterior</button><button type="button" class="b">Próxima semana</button><button type="button" class="b">Copiar esta semana</button></div>
+<div style="display: flex; gap: 6px"><sc-for list="{{refeicoes}}" as="r" hint-placeholder-count="3"><button type="button" onClick="{{r.ir}}" aria-pressed="{{r.on}}" style="min-width: 104px; min-height: 46px; padding: 0 16px; border: 2px solid #186B2E; border-radius: 8px; background: {{r.fundo}}; color: {{r.cor}}; font-weight: 700; cursor: pointer">{{r.nome}}</button></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
+<sc-for list="{{semana}}" as="d" hint-placeholder-count="5">
+<button type="button" onClick="{{d.abrir}}" aria-pressed="{{d.on}}" style="padding: 0; display: flex; flex-direction: column; overflow: hidden; border: 3px solid {{d.borda}}; border-radius: 14px; background: #FFF9E6; color: #17211B; text-align: left; cursor: pointer">
+<span style="display: block; width: 100%; padding: 8px; background: #186B2E; color: #FFFFFF; font-size: 18px; font-weight: 800; text-align: center">{{d.nome}}</span>
+<sc-if value="{{d.temFoto}}" hint-placeholder-val="{{ true }}"><img src="{{d.foto}}" alt="" style="width: 100%; height: 104px; object-fit: cover; object-position: 50% 80%"></sc-if>
+<span style="display: block; min-height: 172px; padding: 12px 14px; font-size: 15px; line-height: 1.6; white-space: pre-line">{{d.texto}}</span>
+</button>
+</sc-for>
+</div>
+<section class="cx" style="display: flex; flex-direction: column; gap: 16px">
+<h2>{{editando}}</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 14px; font-weight: 600; color: #3F4B44">Itens, na ordem em que aparecem na tela</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{itens}}" as="i" hint-placeholder-count="6"><span style="padding-left: 14px; display: inline-flex; align-items: center; border: 1px solid #A9B5AD; border-radius: 8px; background: #FFFFFF; font-weight: 600">{{i.nome}}<button type="button" onClick="{{i.tirar}}" aria-label="{{i.rotulo}}" style="width: 44px; height: 44px; border: 0; background: transparent; color: #B3161B; font-weight: 700; cursor: pointer">✕</button></span></sc-for></div>
+<label>Acrescentar item<select class="c" value="" onChange="{{somarItem}}"><option value="">Escolha um item</option><sc-for list="{{sugestoes}}" as="s" hint-placeholder-count="4"><option value="{{s.nome}}">{{s.nome}}</option></sc-for></select></label>
+</div>
+<div style="flex: 1 1 380px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 14px; font-weight: 600; color: #3F4B44">Foto do prato</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px"><sc-for list="{{fotos}}" as="f" hint-placeholder-count="5"><button type="button" onClick="{{f.usar}}" aria-pressed="{{f.on}}" style="padding: 0 0 6px; overflow: hidden; border: 3px solid {{f.borda}}; border-radius: 10px; background: #FFFFFF; color: #17211B; font-size: 13px; font-weight: 600; cursor: pointer"><img src="{{f.src}}" alt="" style="display: block; width: 100%; height: 78px; margin-bottom: 5px; object-fit: cover; object-position: 50% 80%">{{f.nome}}</button></sc-for></div>
+<button type="button" class="b" style="align-self: flex-start">Enviar foto nova</button>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><button type="button" class="b b1" onClick="{{salvar}}">Salvar cardápio</button><span role="status" style="font-weight: 600; color: #186B2E">{{salvo}}</span></div>
+</section>
+</sc-if>
+
+<sc-if value="{{eAlunos}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><div style="flex: 1 1 260px"><h1>Alunos</h1><p style="color: #4B5A50">530 ativos em 19 turmas</p></div><button type="button" class="b b1" onClick="{{irImportar}}">Importar planilha</button></div>
+<div class="cx" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px">
+<label>Curso<select class="c" value="{{curso}}" onChange="{{mudaCurso}}"><sc-for list="{{cursos}}" as="c" hint-placeholder-count="5"><option value="{{c.nome}}">{{c.nome}}</option></sc-for></select></label>
+<label>Turma<select class="c" value="{{turma}}" onChange="{{mudaTurma}}"><sc-for list="{{turmas}}" as="t" hint-placeholder-count="3"><option value="{{t.nome}}">{{t.nome}}</option></sc-for></select></label>
+<label>Nome ou matrícula<input class="c" type="search" value="{{busca}}" onInput="{{mudaBusca}}" placeholder="Buscar nesta turma"></label>
+</div>
+<div class="cx" style="padding: 0; overflow-x: auto"><table class="t"><thead><tr><th scope="col" style="width: 20%">Matrícula</th><th scope="col" style="width: 40%">Nome</th><th scope="col" style="width: 20%">Turma</th><th scope="col" style="width: 20%">Situação</th></tr></thead><tbody><sc-for list="{{alunos}}" as="a" hint-placeholder-count="10"><tr><td>{{a.mat}}</td><th scope="row">{{a.nome}}</th><td>{{turma}}</td><td>{{a.sit}}</td></tr></sc-for></tbody></table></div>
+<p style="color: #4B5A50">{{resumoAlunos}}</p>
+</sc-if>
+
+<sc-if value="{{eImportar}}" hint-placeholder-val="{{ false }}">
+<div><h1>Importar alunos</h1><p style="color: #4B5A50">Uma planilha do SUAP por turma. Nada é gravado antes de você confirmar.</p></div>
+<div class="cx" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px">
+<label>Curso<select class="c" value="{{curso}}" onChange="{{mudaCurso}}"><sc-for list="{{cursos}}" as="c" hint-placeholder-count="5"><option value="{{c.nome}}">{{c.nome}}</option></sc-for></select></label>
+<label>Turma<select class="c" value="{{turma}}" onChange="{{mudaTurma}}"><sc-for list="{{turmas}}" as="t" hint-placeholder-count="3"><option value="{{t.nome}}">{{t.nome}}</option></sc-for></select></label>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600; color: #3F4B44">Planilha</span><button type="button" class="b" style="text-align: left">informatica_2ano.xlsx</button></div>
+</div>
+<sc-if value="{{turmaErrada}}" hint-placeholder-val="{{ false }}"><div role="alert" style="padding: 16px 18px; border: 2px solid #B3161B; border-radius: 10px; background: #FFF1F0"><strong style="color: #B3161B">Planilha recusada.</strong> Ela é de Informática, 2º ano, mas você escolheu {{curso}}, {{turma}}. Troque a turma ou envie outra planilha.</div></sc-if>
+<sc-if value="{{turmaCerta}}" hint-placeholder-val="{{ true }}">
+<section class="cx" style="display: flex; flex-direction: column; gap: 16px">
+<h2>O que vai mudar</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px">
+<div><div style="font-size: 30px; line-height: 1.2; font-weight: 800">32</div>sem mudança</div>
+<div><div style="font-size: 30px; line-height: 1.2; font-weight: 800; color: #186B2E">2</div>alunos novos</div>
+<div><div style="font-size: 30px; line-height: 1.2; font-weight: 800">1</div>veio de outra turma</div>
+<div><div style="font-size: 30px; line-height: 1.2; font-weight: 800; color: #B3161B">3</div>ficarão inativos</div>
+</div>
+<div style="overflow-x: auto"><table class="t"><thead><tr><th scope="col" style="width: 20%">Matrícula</th><th scope="col" style="width: 35%">Nome</th><th scope="col" style="width: 45%">Mudança</th></tr></thead><tbody>
+<tr><td>202510246</td><th scope="row">Aluna Exemplo Araújo</th><td>Aluna nova</td></tr>
+<tr><td>202510253</td><th scope="row">Aluno Exemplo Batista</th><td>Aluno novo</td></tr>
+<tr><td>202410118</td><th scope="row">Aluno Exemplo Cordeiro</th><td>Vem do 3º ano para o 2º ano</td></tr>
+<tr><td>202510064</td><th scope="row">Aluna Exemplo Leite</th><td>Não está na planilha: fica inativa</td></tr>
+<tr><td>202510127</td><th scope="row">Aluna Exemplo Oliveira</th><td>Não está na planilha: fica inativa</td></tr>
+<tr><td>202510162</td><th scope="row">Aluno Exemplo Ribeiro</th><td>Não está na planilha: fica inativo</td></tr>
+</tbody></table></div>
+<p style="color: #4B5A50">Quem fica inativo some da tela do aluno, mas o histórico de refeições continua.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><button type="button" class="b b1" onClick="{{confirmar}}" disabled="{{importado}}">Confirmar importação</button><button type="button" class="b" onClick="{{irAlunos}}">Voltar para alunos</button><span role="status" style="font-weight: 600; color: #186B2E">{{msgImporta}}</span></div>
+</section>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{eTurmas}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><div style="flex: 1 1 260px"><h1>Cursos e turmas</h1><p style="color: #4B5A50">Cadastre aqui antes de importar os alunos.</p></div><button type="button" class="b">Novo curso</button><button type="button" class="b b1">Nova turma</button></div>
+<div class="cx" style="padding: 0; overflow-x: auto"><table class="t"><thead><tr><th scope="col" style="width: 20%">Curso</th><th scope="col" style="width: 40%">Turmas</th><th scope="col" style="width: 13%">Alunos ativos</th><th scope="col" style="width: 15%">Última importação</th><th scope="col" style="width: 12%"><br></th></tr></thead><tbody>
+<tr><th scope="row">Agroindústria</th><td>1º ano, 2º ano, 3º ano</td><td>81</td><td>10/02/2026</td><td><button type="button" class="b">Editar</button></td></tr>
+<tr><th scope="row">Agropecuária</th><td>1º A, 1º B, 2º A, 2º B, 3º A, 3º B</td><td>177</td><td>10/02/2026</td><td><button type="button" class="b">Editar</button></td></tr>
+<tr><th scope="row">Educação Física</th><td>1º período, 3º período, 5º período, 7º período</td><td>98</td><td>03/08/2026</td><td><button type="button" class="b">Editar</button></td></tr>
+<tr><th scope="row">Informática</th><td>1º ano, 2º ano, 3º ano</td><td>97</td><td>11/02/2026</td><td><button type="button" class="b">Editar</button></td></tr>
+<tr><th scope="row">Meio Ambiente</th><td>1º ano, 2º ano, 3º ano</td><td>77</td><td>11/02/2026</td><td><button type="button" class="b">Editar</button></td></tr>
+</tbody></table></div>
+</sc-if>
+
+<sc-if value="{{eRelatorios}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><div style="flex: 1 1 260px"><h1>Relatórios</h1><p style="color: #4B5A50">Almoço, de 23/11 a 18/12/2026, 20 dias com refeição</p></div><label style="flex: 0 1 230px">Refeitório ou curso<select class="c" value="{{filtro}}" onChange="{{mudaFiltro}}"><option value="Todos">Tudo</option><option value="Sede">Refeitório: Sede</option><option value="São Gonçalo">Refeitório: São Gonçalo</option><sc-for list="{{cursos}}" as="c" hint-placeholder-count="5"><option value="{{c.nome}}">{{c.nome}}</option></sc-for></select></label><button type="button" class="b b1" style="align-self: flex-end">Exportar para Excel</button></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px">
+<div class="cx"><div style="color: #4B5A50">Refeições no período</div><div style="font-size: 34px; line-height: 1.25; font-weight: 800; color: #186B2E">{{total}}</div></div>
+<div class="cx"><div style="color: #4B5A50">Média por dia</div><div style="font-size: 34px; line-height: 1.25; font-weight: 800">{{media}}</div></div>
+<div class="cx"><div style="color: #4B5A50">Adesão</div><div style="font-size: 34px; line-height: 1.25; font-weight: 800">{{adesao}}</div><div style="font-size: 14px; color: #4B5A50">{{notaRef}}</div></div>
+<div class="cx"><div style="color: #4B5A50">Média por aluno ativo</div><div style="font-size: 34px; line-height: 1.25; font-weight: 800">{{porAluno}}</div><div style="font-size: 14px; color: #4B5A50">{{notaAluno}}</div></div>
+</div>
+<section class="cx" style="display: flex; flex-direction: column; gap: 14px">
+<h2>Refeições por dia</h2>
+<div style="height: 220px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid #87958C"><sc-for list="{{dias}}" as="d" hint-placeholder-count="20"><div title="{{d.dica}}" style="flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px"><span style="font-size: 13px; font-weight: 700">{{d.marca}}</span><div style="width: 100%; max-width: 32px; height: {{d.alt}}; border-radius: 4px 4px 0 0; background: #2E8B4A"></div></div></sc-for></div>
+<div style="display: flex; font-size: 13px; color: #4B5A50"><span style="flex: 1">23/11 a 27/11</span><span style="flex: 1">30/11 a 04/12</span><span style="flex: 1">07/12 a 11/12</span><span style="flex: 1">14/12 a 18/12</span></div>
+</section>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px">
+<sc-for list="{{graficos}}" as="g" hint-placeholder-count="4">
+<section class="cx" style="grid-column: {{g.vao}}; display: flex; flex-direction: column; gap: 10px">
+<h2>{{g.titulo}}</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 10px 32px">
+<sc-for list="{{g.linhas}}" as="l" hint-placeholder-count="5"><div title="{{l.dica}}" style="display: flex; align-items: center; gap: 10px; font-size: 15px"><span style="width: 165px; flex: none; line-height: 1.25">{{l.nome}}</span><span style="flex: 1; height: 18px"><span style="display: block; width: {{l.larg}}; height: 18px; border-radius: 0 4px 4px 0; background: #2E8B4A"></span></span><span style="width: 56px; flex: none; text-align: right; font-weight: 600">{{l.valor}}</span></div></sc-for>
+</div>
+<p style="font-size: 14px; color: #4B5A50">{{g.nota}}</p>
+</section>
+</sc-for>
+</div>
+<section class="cx" style="display: flex; flex-direction: column; gap: 12px">
+<div><h2>Alunos que quase nunca almoçam</h2><p style="font-size: 14px; color: #4B5A50">Menos de 20% dos dias, em todos os cursos. Só o perfil Alunos e o superusuário veem esta parte.</p></div>
+<div style="overflow-x: auto"><table class="t"><thead><tr><th scope="col" style="width: 20%">Matrícula</th><th scope="col" style="width: 35%">Nome</th><th scope="col" style="width: 30%">Turma</th><th scope="col" style="width: 15%">Almoços</th></tr></thead><tbody>
+<tr><td>202310087</td><th scope="row">Aluno Exemplo Fontes</th><td>Educação Física, 7º período</td><td>0 de 20</td></tr>
+<tr><td>202510169</td><th scope="row">Aluna Exemplo Rocha</th><td>Informática, 2º ano</td><td>1 de 20</td></tr>
+<tr><td>202610204</td><th scope="row">Aluno Exemplo Guedes</th><td>Meio Ambiente, 1º ano</td><td>2 de 20</td></tr>
+<tr><td>202410093</td><th scope="row">Aluna Exemplo Toscano</th><td>Agropecuária, 3º B</td><td>3 de 20</td></tr>
+</tbody></table></div>
+</section>
+</sc-if>
+
+<sc-if value="{{eUsuarios}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><div style="flex: 1 1 260px"><h1>Usuários e terminais</h1><p style="color: #4B5A50">Só o superusuário entra aqui.</p></div><button type="button" class="b b1">Novo usuário</button></div>
+<div class="cx" style="padding: 0; overflow-x: auto"><table class="t"><thead><tr><th scope="col" style="width: 26%">Nome</th><th scope="col" style="width: 16%">Perfil</th><th scope="col" style="width: 34%">O que pode fazer</th><th scope="col" style="width: 12%">Situação</th><th scope="col" style="width: 12%"><br></th></tr></thead><tbody>
+<tr><th scope="row">Pessoa Exemplo Um</th><td>Superusuário</td><td>Tudo</td><td>Ativo</td><td><button type="button" class="b">Editar</button></td></tr>
+<tr><th scope="row">Pessoa Exemplo Dois</th><td>Cardápio</td><td>Cardápio, fotos e totais dos relatórios</td><td>Ativo</td><td><button type="button" class="b">Editar</button></td></tr>
+<tr><th scope="row">Pessoa Exemplo Três</th><td>Alunos</td><td>Turmas, importação e todos os relatórios</td><td>Ativo</td><td><button type="button" class="b">Editar</button></td></tr>
+<tr><th scope="row">Pessoa Exemplo Quatro</th><td>Alunos</td><td>Turmas, importação e todos os relatórios</td><td>Inativo</td><td><button type="button" class="b">Editar</button></td></tr>
+</tbody></table></div>
+<h2 style="margin-top: 10px">Terminais</h2>
+<div class="cx" style="padding: 0; overflow-x: auto"><table class="t"><thead><tr><th scope="col" style="width: 26%">Nome</th><th scope="col" style="width: 30%">Última sincronização</th><th scope="col" style="width: 20%">Situação</th><th scope="col" style="width: 24%"><br></th></tr></thead><tbody>
+<tr><th scope="row">Fila da Sede</th><td>18/12/2026, 12:40</td><td>✓ Conectado</td><td><button type="button" class="b">Bloquear acesso</button></td></tr>
+<tr><th scope="row">Fila de São Gonçalo</th><td>18/12/2026, 12:38</td><td>✓ Conectado</td><td><button type="button" class="b">Bloquear acesso</button></td></tr>
+</tbody></table></div>
+</sc-if>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"perfil":{"editor":"enum","options":["Superusuário","Cardápio","Alunos"],"default":"Superusuário"},"inicio":{"editor":null,"default":"painel"},"$preview":{"width":1366,"height":822}}'>
+const CURSOS = {
+  'Agroindústria': [['1º ano', 32, 441], ['2º ano', 27, 364], ['3º ano', 22, 275]],
+  'Agropecuária': [['1º A', 35, 490], ['1º B', 33, 448], ['2º A', 30, 390], ['2º B', 29, 371], ['3º A', 26, 322], ['3º B', 24, 289]],
+  'Educação Física': [['1º período', 30, 318], ['3º período', 26, 262], ['5º período', 22, 212], ['7º período', 20, 188]],
+  'Informática': [['1º ano', 34, 462], ['2º ano', 35, 452], ['3º ano', 28, 341]],
+  'Meio Ambiente': [['1º ano', 31, 412], ['2º ano', 25, 322], ['3º ano', 21, 263]]
+};
+const NA_SEDE = { 'Agroindústria': 0.08, 'Agropecuária': 0.06, 'Educação Física': 0.1, 'Informática': 0.95, 'Meio Ambiente': 0.07 };
+const DIAS = [331, 352, 348, 371, 262, 338, 347, 355, 366, 258, 322, 341, 349, 378, 251, 326, 344, 352, 384, 247];
+const DATAS = ['23/11', '24/11', '25/11', '26/11', '27/11', '30/11', '01/12', '02/12', '03/12', '04/12', '07/12', '08/12', '09/12', '10/12', '11/12', '14/12', '15/12', '16/12', '17/12', '18/12'];
+const PRATOS = ['Carne suína', 'Carne moída', 'Frango assado', 'Bife acebolado', 'Frango cozido', 'Frango assado', 'Carne moída', 'Bife acebolado', 'Carne suína', 'Frango cozido', 'Carne moída', 'Frango assado', 'Carne suína', 'Bife acebolado', 'Frango cozido', 'Carne suína', 'Carne moída', 'Frango assado', 'Bife acebolado', 'Frango cozido'];
+const SEM = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta'];
+const PICO = [['11:00', 12], ['11:10', 21], ['11:20', 34], ['11:30', 48], ['11:40', 57], ['11:50', 46], ['12:00', 38], ['12:10', 29], ['12:20', 20], ['12:30', 13], ['12:40', 8], ['12:50', 5]];
+const FOTOS = { 'Carne suína': '/_blob/8b33209470dff4ce5dc547c7ff0dec5b', 'Carne moída': '/_blob/dbdea0c0880d9bcf954909677931b7e6', 'Frango assado': '/_blob/96055e6c5169eb6ab4d8c1865774388a', 'Bife acebolado': '/_blob/27eb6efd170999b42ddcd5ad71e53854', 'Frango cozido': '/_blob/e2bba18825546c773cdf9e5e28d52352' };
+const ALMOCO = [
+  { foto: 'Carne suína', itens: ['Salada', 'Batata doce', 'Carne suína', 'Frango assado', 'Feijão carioca', 'Arroz refogado', 'Suco'] },
+  { foto: 'Carne moída', itens: ['Salada', 'Carne moída', 'Arroz', 'Macarrão', 'Feijão macaça', 'Fruta'] },
+  { foto: 'Frango assado', itens: ['Salada', 'Batata doce', 'Frango assado', 'Arroz refogado', 'Feijão carioca', 'Suco'] },
+  { foto: 'Bife acebolado', itens: ['Salada', 'Bife acebolado', 'Feijão carioca', 'Arroz', 'Macarrão', 'Fruta', 'Suco'] },
+  { foto: 'Frango cozido', itens: ['Salada', 'Frango cozido', 'Feijão macaça', 'Arroz', 'Farofa', 'Suco'] }
+];
+const ITENS = { 'Café': ['Café', 'Leite', 'Pão', 'Cuscuz', 'Ovo', 'Fruta', 'Suco'], 'Almoço': ['Salada', 'Arroz', 'Arroz refogado', 'Feijão carioca', 'Feijão macaça', 'Macarrão', 'Farofa', 'Batata doce', 'Bife acebolado', 'Carne moída', 'Carne suína', 'Frango assado', 'Frango cozido', 'Fruta', 'Suco'], 'Janta': ['Sopa', 'Cuscuz', 'Arroz', 'Frango cozido', 'Carne moída', 'Pão', 'Fruta', 'Suco'] };
+const SOBRENOMES = ['Almeida', 'Barbosa', 'Cavalcante', 'Dantas', 'Estrela', 'Ferreira', 'Gomes', 'Henriques', 'Lacerda', 'Leite', 'Lima', 'Lopes', 'Macedo', 'Marques', 'Medeiros', 'Moreira', 'Nascimento', 'Nóbrega', 'Oliveira', 'Pereira', 'Pinto', 'Queiroga', 'Ramalho', 'Ribeiro', 'Rocha', 'Sales', 'Santos', 'Sarmento', 'Silva', 'Soares', 'Sousa', 'Teixeira', 'Vieira', 'Xavier', 'Zacarias'];
+const soma = (l) => l.reduce((a, b) => a + b, 0);
+const n1 = (v) => v.toFixed(1).replace('.', ',');
+const vazios = () => SEM.map(() => ({ foto: null, itens: [] }));
+class Component extends DCLogic {
+  state = { tela: null, curso: 'Informática', turma: '2º ano', busca: '', filtro: 'Todos', refeicao: 'Almoço', dia: 3, salvo: '', importado: false, card: { 'Café': vazios(), 'Almoço': ALMOCO, 'Janta': vazios() } };
+  mudaDia = (f) => this.setState((s) => ({ salvo: '', card: { ...s.card, [s.refeicao]: s.card[s.refeicao].map((d, i) => (i === s.dia ? f(d) : d)) } }));
+  renderVals() {
+    const s = this.state;
+    const perfil = this.props.perfil ?? 'Superusuário';
+    const tela = s.tela ?? this.props.inicio ?? 'painel';
+    const ir = (t) => () => this.setState({ tela: t, salvo: '', importado: false });
+    const menu = [['painel', 'Painel'], ['cardapio', 'Cardápio'], ['alunos', 'Alunos'], ['turmas', 'Cursos e turmas'], ['relatorios', 'Relatórios'], ['usuarios', 'Usuários']]
+      .filter(([id]) => perfil === 'Superusuário' || ['painel', 'relatorios'].includes(id) || (perfil === 'Cardápio' ? id === 'cardapio' : ['alunos', 'turmas'].includes(id)))
+      .map(([id, nome]) => { const on = id === tela || (id === 'alunos' && tela === 'importar'); return { nome, ir: ir(id), atual: on ? 'page' : undefined, fundo: on ? '#CFE6D5' : 'transparent', cor: on ? '#0F4F20' : '#17211B' }; });
+    const ultimos = DIAS.slice(10).map((v, i) => ({ v, alt: (v / 400) * 190 + 'px', sem: SEM[i % 5].slice(0, 3), data: DATAS[i + 10], dica: DATAS[i + 10] + ': ' + v + ' refeições' }));
+    const refeicoes = ['Café', 'Almoço', 'Janta'].map((nome) => ({ nome, on: nome === s.refeicao, fundo: nome === s.refeicao ? '#186B2E' : '#FFFFFF', cor: nome === s.refeicao ? '#FFFFFF' : '#186B2E', ir: () => this.setState({ refeicao: nome, salvo: '' }) }));
+    const card = s.card[s.refeicao];
+    const atual = card[s.dia];
+    const semana = card.map((d, i) => ({ nome: SEM[i], temFoto: !!d.foto, foto: FOTOS[d.foto], texto: d.itens.length ? d.itens.join('\n') : 'Não cadastrado', on: i === s.dia, borda: i === s.dia ? '#E0A100' : '#186B2E', abrir: () => this.setState({ dia: i, salvo: '' }) }));
+    const turmas = CURSOS[s.curso];
+    const qtd = (turmas.find((t) => t[0] === s.turma) ?? turmas[0])[1];
+    const b = s.busca.trim().toLowerCase();
+    const lista = SOBRENOMES.slice(0, qtd).map((x, i) => ({ nome: (i % 2 ? 'Aluna' : 'Aluno') + ' Exemplo ' + x, mat: '2025' + (10001 + i * 7), sit: i % 2 ? 'Ativa' : 'Ativo' })).filter((a) => !b || a.nome.toLowerCase().includes(b) || a.mat.includes(b));
+    
+    const ref = ['Sede', 'São Gonçalo'].includes(s.filtro);
+    const sel = CURSOS[s.filtro] ? [s.filtro] : Object.keys(CURSOS);
+    const bruto = (c) => soma(CURSOS[c].map((t) => t[2]));
+    const naRef = (c, k) => Math.round(bruto(c) * NA_SEDE[c]) * (k === 'Sede' ? 1 : -1) + (k === 'Sede' ? 0 : bruto(c));
+    const doCurso = (c) => (ref ? naRef(c, s.filtro) : bruto(c));
+    const todos = sel.length > 1;
+    const total = soma(sel.map(doCurso));
+    const ativos = soma(sel.map((c) => soma(CURSOS[c].map((t) => t[1]))));
+    const parte = total / soma(DIAS);
+    const vals = DIAS.map((v) => Math.round(v * parte));
+    const teto = Math.max(...vals), piso = Math.min(...vals);
+    const barras = (l, un, max) => { const m = max ?? Math.max(...l.map((x) => x[1])); return l.map(([nome, v, extra]) => ({ nome, larg: (v / m) * 100 + '%', valor: Math.round(v).toLocaleString('pt-BR') + un, dica: nome + ': ' + Math.round(v) + un + (extra ? ', ' + extra : '') })); };
+    const medias = (chaves, de) => chaves.map((k) => { const v = vals.filter((_, i) => de(i) === k); return [k, soma(v) / v.length, v.length]; });
+    const pratos = medias([...new Set(PRATOS)], (i) => PRATOS[i]).sort((x, y) => y[1] - x[1]).map(([k, v, q]) => [k + ' (' + q + ' dias)', v]);
+    const turmasAd = sel.flatMap((c) => CURSOS[c].map((t) => [(todos ? c + ', ' : '') + t[0], (t[2] / (t[1] * 20)) * 100, t[2] + ' refeições'])).sort((x, y) => y[1] - x[1]);
+    const porCurso = sel.map((c) => [c, doCurso(c)]).sort((x, y) => y[1] - x[1]);
+    const graficos = [
+      { titulo: 'Média por dia da semana', linhas: barras(medias(SEM, (i) => SEM[i % 5]), ''), nota: 'Refeições por dia, em média.' },
+      { titulo: 'Cardápio e adesão', linhas: barras(pratos, ''), nota: 'Média de refeições nos dias de cada prato. Com poucos dias, é só um indício: o dia da semana também pesa.' },
+      { titulo: 'Horário de pico', linhas: barras(PICO.map(([h, v]) => [h, v * parte]), ''), nota: 'Registros a cada 10 minutos, em média por dia.' },
+      { titulo: 'Adesão por turma', vao: '1 / -1', linhas: barras(turmasAd, '%', 100), nota: 'De cada 100 almoços possíveis, quantos aconteceram.' }
+    ];
+    if (ref) graficos.pop();
+    if (s.filtro === 'Todos') graficos.unshift({ titulo: 'Refeições por refeitório', vao: '1 / -1', linhas: barras(['Sede', 'São Gonçalo'].map((k) => [k, soma(sel.map((c) => naRef(c, k)))]), ''), nota: 'Total no período.' });
+    if (todos) graficos.splice(s.filtro === 'Todos' ? 1 : 0, 0, { titulo: 'Refeições por curso', linhas: barras(porCurso, ''), nota: 'Total no período.' });
+    const certa = s.curso === 'Informática' && s.turma === '2º ano';
+    return {
+      perfilNome: 'Perfil: ' + perfil, menu, ultimos, refeicoes, semana, graficos,
+      ePainel: tela === 'painel', eCardapio: tela === 'cardapio', eAlunos: tela === 'alunos', eImportar: tela === 'importar', eTurmas: tela === 'turmas', eRelatorios: tela === 'relatorios', eUsuarios: tela === 'usuarios',
+      irCardapio: ir('cardapio'), irImportar: ir('importar'), irAlunos: ir('alunos'),
+      editando: s.refeicao + ' de ' + SEM[s.dia].toLowerCase() + ', ' + DATAS[15 + s.dia],
+      itens: atual.itens.map((nome) => ({ nome, rotulo: 'Tirar ' + nome, tirar: () => this.mudaDia((d) => ({ ...d, itens: d.itens.filter((x) => x !== nome) })) })),
+      sugestoes: ITENS[s.refeicao].filter((x) => !atual.itens.includes(x)).map((nome) => ({ nome })),
+      somarItem: (e) => { const v = e.target.value; if (v) this.mudaDia((d) => ({ ...d, itens: d.itens.concat(v) })); },
+      fotos: Object.keys(FOTOS).map((nome) => ({ nome, src: FOTOS[nome], on: atual.foto === nome, borda: atual.foto === nome ? '#E0A100' : '#D3DED6', usar: () => this.mudaDia((d) => ({ ...d, foto: nome })) })),
+      salvar: () => this.setState({ salvo: '✓ Cardápio salvo' }), salvo: s.salvo,
+      cursos: Object.keys(CURSOS).map((nome) => ({ nome })), turmas: turmas.map((t) => ({ nome: t[0] })), curso: s.curso, turma: s.turma, busca: s.busca,
+      mudaCurso: (e) => { const c = e.target.value; this.setState({ curso: c, turma: CURSOS[c][0][0], importado: false }); },
+      mudaTurma: (e) => this.setState({ turma: e.target.value, importado: false }),
+      mudaBusca: (e) => this.setState({ busca: e.target.value }),
+      alunos: lista.slice(0, 10), resumoAlunos: lista.length ? 'Mostrando ' + Math.min(10, lista.length) + ' de ' + lista.length : 'Nenhum aluno encontrado nesta turma.',
+      turmaCerta: certa, turmaErrada: !certa, importado: s.importado, confirmar: () => this.setState({ importado: true }), msgImporta: s.importado ? '✓ Importação concluída: 35 alunos ativos na turma' : '',
+      filtro: s.filtro, mudaFiltro: (e) => this.setState({ filtro: e.target.value }),
+      total: total.toLocaleString('pt-BR'), media: Math.round(total / 20).toLocaleString('pt-BR'), adesao: ref ? '–' : Math.round((total / (ativos * 20)) * 100) + '%', porAluno: ref ? '–' : n1(total / ativos), notaRef: ref ? 'Só por curso' : '', notaAluno: ref ? 'Só por curso' : 'refeições em 20 dias',
+      dias: vals.map((v, i) => ({ alt: (v / teto) * 185 + 'px', marca: v === teto || v === piso ? v : '', dica: SEM[i % 5] + ', ' + DATAS[i] + ': ' + v + ' refeições' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

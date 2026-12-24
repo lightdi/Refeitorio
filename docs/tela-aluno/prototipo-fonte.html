@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Tela do aluno</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 1366px; height: 768px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; background: #F3F6F4; color: #17211B; font-family: 'Open Sans', Arial, sans-serif">
+
+<header style="height: 88px; flex: none; box-sizing: border-box; padding: 0 32px; display: flex; align-items: center; gap: 20px; background: #186B2E; color: #FFFFFF">
+<img src="/_blob/257a28718a0366c5759270d3e6a5b7a0" alt="Instituto Federal" style="width: 53px; height: 66px; flex: none; object-fit: cover; border-radius: 6px">
+<div style="flex: 1">
+<h1 style="margin: 0; font-size: 30px; line-height: 1.2; font-weight: 800">Refeitório Estudantil</h1>
+<div style="font-size: 18px; line-height: 1.3">IFSertãoPB, Campus Sousa</div>
+</div>
+<div style="font-size: 20px; font-weight: 600">{{hoje}}</div>
+</header>
+
+<div style="height: 104px; flex: none; box-sizing: border-box; padding: 20px 32px; display: flex; align-items: center; gap: 16px">
+<div style="position: relative; flex: 1.3">
+<button type="button" onClick="{{abrirCurso}}" style="width: 100%; height: 64px; padding: 0 20px; display: flex; align-items: center; gap: 12px; border: 2px solid #186B2E; border-radius: 10px; background: #FFFFFF; color: #17211B; font: inherit; font-size: 22px; text-align: left; cursor: pointer">
+<span style="font-size: 18px; color: #4B5A50">Curso</span><span style="flex: 1; font-weight: 700">{{curso}}</span>
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#186B2E" stroke-width="3"><path d="M5 9l7 7 7-7"></path></svg>
+</button>
+<sc-if value="{{cursoAberto}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; z-index: 5; top: 72px; left: 0; right: 0; padding: 8px; display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 2px solid #186B2E; border-radius: 10px; box-shadow: 0 12px 32px rgba(23,33,27,.25)">
+<sc-for list="{{cursos}}" as="c" hint-placeholder-count="3">
+<button type="button" onClick="{{c.pick}}" style="height: 64px; padding: 0 16px; border: 0; border-radius: 6px; background: {{c.bg}}; color: #17211B; font: inherit; font-size: 22px; font-weight: 600; text-align: left; cursor: pointer">{{c.nome}}</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+<div style="position: relative; flex: 1">
+<button type="button" onClick="{{abrirTurma}}" style="width: 100%; height: 64px; padding: 0 20px; display: flex; align-items: center; gap: 12px; border: 2px solid #186B2E; border-radius: 10px; background: #FFFFFF; color: #17211B; font: inherit; font-size: 22px; text-align: left; cursor: pointer">
+<span style="font-size: 18px; color: #4B5A50">Turma</span><span style="flex: 1; font-weight: 700">{{turma}}</span>
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#186B2E" stroke-width="3"><path d="M5 9l7 7 7-7"></path></svg>
+</button>
+<sc-if value="{{turmaAberta}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; z-index: 5; top: 72px; left: 0; right: 0; padding: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; background: #FFFFFF; border: 2px solid #186B2E; border-radius: 10px; box-shadow: 0 12px 32px rgba(23,33,27,.25)">
+<sc-for list="{{turmas}}" as="t" hint-placeholder-count="6">
+<button type="button" onClick="{{t.pick}}" style="height: 72px; border: 0; border-radius: 6px; background: {{t.bg}}; color: #17211B; font: inherit; font-size: 22px; font-weight: 700; cursor: pointer">{{t.nome}}</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+
+<main style="flex: 1; min-height: 0; box-sizing: border-box; padding: 0 32px 24px; display: flex; gap: 16px">
+<div ref="{{listaRef}}" onScroll="{{aoRolar}}" style="flex: 1; min-width: 0; overflow-y: auto; scrollbar-width: none; display: grid; grid-template-columns: {{colunas}}; grid-auto-rows: 80px; gap: 10px 16px; align-content: start">
+<sc-for list="{{alunos}}" as="a" hint-placeholder-count="12">
+<div style="box-sizing: border-box; padding: 0 12px 0 20px; display: flex; align-items: center; gap: 10px; border-radius: 10px; background: {{a.fundo}}; color: {{a.cor}}">
+<div style="flex: 1; min-width: 0">
+<div style="font-size: 21px; line-height: 1.25; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{a.nome}}</div>
+<div style="font-size: 16px; line-height: 1.3; color: #55605A">{{a.matricula}}</div>
+</div>
+<sc-if value="{{a.pendente}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{a.nao}}" aria-label="{{a.rotuloNao}}" style="width: 116px; height: 60px; flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; border: 2px solid #B3161B; border-radius: 8px; background: #FFFFFF; color: #B3161B; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 5l14 14M19 5L5 19"></path></svg>Não</button>
+<button type="button" onClick="{{a.sim}}" aria-label="{{a.rotuloSim}}" style="width: 116px; height: 60px; flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 8px; background: #186B2E; color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M4 13l5 5L20 6"></path></svg>Almoçar</button>
+</sc-if>
+<sc-if value="{{a.feito}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 17px; font-weight: 600">{{a.situacao}}</div>
+<button type="button" onClick="{{a.trocar}}" style="width: 96px; height: 60px; flex: none; border: 2px solid #A9B5AD; border-radius: 8px; background: transparent; color: #3F4B44; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer">Trocar</button>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<div style="width: 52px; flex: none; display: flex; flex-direction: column; gap: 8px">
+<button type="button" onClick="{{subir}}" aria-label="Subir a lista" style="height: 72px; padding: 0; flex: none; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: {{corSubir}}; color: #FFFFFF; cursor: pointer"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M4 16l8-8 8 8"></path></svg></button>
+<div aria-hidden="true" onPointerDown="{{pegarBarra}}" onPointerMove="{{arrastarBarra}}" style="position: relative; flex: 1; border-radius: 10px; background: #D3DED6; touch-action: none; cursor: pointer">
+<div style="position: absolute; left: 6px; right: 6px; top: {{barraTopo}}; height: {{barraAltura}}; border-radius: 8px; background: #186B2E; pointer-events: none"></div>
+</div>
+<button type="button" onClick="{{descer}}" aria-label="Descer a lista" style="height: 72px; padding: 0; flex: none; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: {{corDescer}}; color: #FFFFFF; cursor: pointer"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M4 8l8 8 8-8"></path></svg></button>
+</div>
+<aside style="width: 360px; flex: none; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; background: #FFF9E6; border: 3px solid #186B2E; border-radius: 22px">
+<div style="flex: none; padding: 8px 20px 10px; background: #186B2E; color: #FFFFFF; text-align: center">
+<div style="font-size: 17px; line-height: 1.3; font-weight: 600; color: #FFE45C">Cardápio do almoço</div>
+<h2 style="margin: 0; font-size: 32px; line-height: 1.1; font-weight: 800">{{diaNome}}</h2>
+</div>
+<sc-if value="{{seg}}" hint-placeholder-val="{{ false }}"><img src="/_blob/8b33209470dff4ce5dc547c7ff0dec5b" alt="" style="width: 100%; height: 168px; flex: none; object-fit: cover; object-position: 50% 80%"></sc-if>
+<sc-if value="{{ter}}" hint-placeholder-val="{{ false }}"><img src="/_blob/dbdea0c0880d9bcf954909677931b7e6" alt="" style="width: 100%; height: 168px; flex: none; object-fit: cover; object-position: 50% 80%"></sc-if>
+<sc-if value="{{qua}}" hint-placeholder-val="{{ false }}"><img src="/_blob/96055e6c5169eb6ab4d8c1865774388a" alt="" style="width: 100%; height: 168px; flex: none; object-fit: cover; object-position: 50% 80%"></sc-if>
+<sc-if value="{{qui}}" hint-placeholder-val="{{ true }}"><img src="/_blob/27eb6efd170999b42ddcd5ad71e53854" alt="" style="width: 100%; height: 168px; flex: none; object-fit: cover; object-position: 50% 80%"></sc-if>
+<sc-if value="{{sex}}" hint-placeholder-val="{{ false }}"><img src="/_blob/e2bba18825546c773cdf9e5e28d52352" alt="" style="width: 100%; height: 168px; flex: none; object-fit: cover"></sc-if>
+<div style="flex: 1; padding: 0 24px; display: flex; flex-direction: column; justify-content: center; gap: 7px">
+<sc-for list="{{pratos}}" as="p" hint-placeholder-count="6">
+<div style="display: flex; align-items: baseline; gap: 12px; font-size: 20px; line-height: 1.25; font-weight: 600"><span aria-hidden="true" style="width: 9px; height: 9px; flex: none; border-radius: 50%; background: #186B2E; transform: translateY(-3px)"></span><span>{{p.nome}}</span></div>
+</sc-for>
+</div>
+<div style="flex: none; padding: 0 20px 12px; font-size: 14px; line-height: 1.3; text-align: center; color: #4B5A50">Sujeito a alterações, caso falte algum produto.</div>
+</aside>
+</main>
+
+<sc-if value="{{modalConfirma}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(15,28,20,.6)">
+<div style="width: 820px; box-sizing: border-box; padding: 44px; display: flex; flex-direction: column; gap: 12px; text-align: center; background: #FFFFFF; border-radius: 14px">
+<h2 style="margin: 0; font-size: 38px; line-height: 1.25; font-weight: 800">{{nomeEscolhido}}</h2>
+<div style="font-size: 20px; color: #4B5A50">{{matriculaEscolhida}}</div>
+<p style="margin: 16px 0 24px; font-size: 28px; line-height: 1.35">{{pergunta}}</p>
+<div style="display: flex; gap: 16px">
+<button type="button" onClick="{{fechar}}" style="flex: 1; height: 96px; border: 2px solid #A9B5AD; border-radius: 10px; background: #FFFFFF; color: #17211B; font: inherit; font-size: 24px; font-weight: 600; cursor: pointer">Voltar</button>
+<button type="button" onClick="{{confirmar}}" style="flex: 2; height: 96px; border: 0; border-radius: 10px; background: {{corConfirma}}; color: #FFFFFF; font: inherit; font-size: 26px; font-weight: 800; cursor: pointer">{{textoConfirma}}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{aviso}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(15,28,20,.45)">
+<div style="padding: 40px 72px; display: flex; flex-direction: column; align-items: center; gap: 12px; background: #FFFFFF; border-radius: 14px">
+<svg aria-hidden="true" width="104" height="104" viewBox="0 0 104 104" fill="none"><circle cx="52" cy="52" r="52" fill="#186B2E"></circle><path d="M29 54l16 16 31-35" stroke="#FFFFFF" stroke-width="10"></path></svg>
+<div style="font-size: 40px; line-height: 1.2; font-weight: 800">Registrado</div>
+<div style="font-size: 22px; color: #4B5A50">{{avisoTexto}}</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dia":{"editor":"enum","options":["Hoje","Segunda","Terça","Quarta","Quinta","Sexta"],"default":"Hoje"},"inicio":{"editor":null,"default":"lista"},"$preview":{"width":1366,"height":768}}'>
+const TURMAS = {
+  'Informática': ['1º ano', '2º ano', '3º ano'],
+  'Agropecuária': ['1º A', '1º B', '2º A', '2º B', '3º A', '3º B'],
+  'Educação Física': ['1º período', '2º período', '3º período', '4º período', '5º período', '6º período', '7º período', '8º período']
+};
+const NOMES = ['Almeida', 'Barbosa', 'Cavalcante', 'Dantas', 'Estrela', 'Ferreira', 'Gomes', 'Henriques', 'Lacerda', 'Leite', 'Lima', 'Lopes', 'Macedo', 'Marques', 'Medeiros', 'Moreira', 'Nascimento', 'Nóbrega', 'Oliveira', 'Pereira', 'Pinto', 'Queiroga', 'Ramalho', 'Ribeiro', 'Rocha', 'Sales', 'Santos', 'Sarmento', 'Silva', 'Soares', 'Sousa', 'Teixeira', 'Vieira', 'Xavier', 'Zacarias'].map((n, i) => (i % 2 ? 'Aluna' : 'Aluno') + ' Exemplo ' + n);
+const DIAS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta'];
+const CARDAPIO = {
+  'Segunda': ['Salada', 'Batata doce', 'Carne suína / Frango assado', 'Feijão carioca', 'Arroz refogado', 'Suco'],
+  'Terça': ['Salada', 'Carne moída', 'Arroz', 'Macarrão', 'Feijão macaça', 'Fruta'],
+  'Quarta': ['Salada', 'Batata doce', 'Frango assado', 'Arroz refogado', 'Feijão carioca', 'Suco'],
+  'Quinta': ['Salada', 'Bife acebolado', 'Feijão carioca', 'Arroz', 'Macarrão', 'Fruta / Suco'],
+  'Sexta': ['Salada', 'Frango cozido', 'Feijão macaça', 'Arroz', 'Farofa', 'Suco']
+};
+class Component extends DCLogic {
+  state = { curso: 'Informática', turma: '2º ano', tela: null, alvo: 1, valor: true, reg: { 'Informática2º ano0': true, 'Informática2º ano4': false, 'Informática2º ano6': true } };
+  lista = null;
+  listaRef = (el) => {
+    this.lista = el;
+    if (el && this.props.inicio === 'fim' && !this.foiAoFim) { this.foiAoFim = true; el.scrollTop = el.scrollHeight; }
+  };
+  aoRolar = () => {
+    const el = this.lista;
+    if (!el) return;
+    const max = el.scrollHeight - el.clientHeight;
+    this.setState({ pos: max > 0 ? Math.min(1, el.scrollTop / max) : 0 });
+  };
+  rolar = (px) => () => { if (this.lista) this.lista.scrollTop += px; };
+  irPara = (e) => {
+    const el = this.lista;
+    if (!el) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const f = el.clientHeight / el.scrollHeight;
+    const p = ((e.clientY - r.top) / r.height - f / 2) / (1 - f || 1);
+    el.scrollTop = Math.max(0, Math.min(1, p)) * (el.scrollHeight - el.clientHeight);
+  };
+  pegarBarra = (e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {} this.irPara(e); };
+  arrastarBarra = (e) => { if (e.buttons) this.irPara(e); };
+  componentWillUnmount() { clearTimeout(this.timer); }
+  confirmar = () => {
+    const s = this.state;
+    this.setState({ reg: { ...s.reg, [s.curso + s.turma + s.alvo]: s.valor }, tela: 'registrado' });
+    if (this.lista) this.lista.scrollTop = 0;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.setState({ tela: 'lista' }), 1600);
+  };
+  renderVals() {
+    const s = this.state;
+    const tela = s.tela ?? this.props.inicio ?? 'lista';
+    const dia = CARDAPIO[this.props.dia] ? this.props.dia : (DIAS[new Date().getDay() - 1] ?? 'Segunda');
+    const ir = (t) => () => this.setState({ tela: tela === t ? 'lista' : t });
+    const base = s.curso + s.turma;
+    const pedir = (i, valor) => () => this.setState({ tela: 'confirmar', alvo: i, valor });
+    const mat = (i) => '2025' + String(10001 + i * 7);
+    const todos = NOMES.map((nome, i) => {
+      const r = s.reg[base + i];
+      const feito = r !== undefined;
+      return { nome, matricula: mat(i), feito, pendente: !feito,
+        fundo: feito ? '#E4EAE6' : '#FFFFFF', cor: feito ? '#55605A' : '#17211B',
+        situacao: r ? 'Vai almoçar' : 'Não vai',
+        rotuloSim: nome + ': vou almoçar', rotuloNao: nome + ': não vou almoçar',
+        sim: pedir(i, true), nao: pedir(i, false), trocar: pedir(i, !r) };
+    });
+    const pos = s.pos ?? (this.props.inicio === 'fim' ? 1 : 0);
+    const visivel = Math.min(1, 552 / (NOMES.length * 90 - 10));
+    const topo = () => { if (this.lista) this.lista.scrollTop = 0; };
+    const h = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return {
+      hoje: h.charAt(0).toUpperCase() + h.slice(1),
+      curso: s.curso, turma: s.turma, colunas: 'minmax(0, 1fr)',
+      diaNome: dia, pratos: CARDAPIO[dia].map((nome) => ({ nome })),
+      seg: dia === 'Segunda', ter: dia === 'Terça', qua: dia === 'Quarta', qui: dia === 'Quinta', sex: dia === 'Sexta',
+      cursoAberto: tela === 'curso', turmaAberta: tela === 'turma',
+      abrirCurso: ir('curso'), abrirTurma: ir('turma'),
+      cursos: Object.keys(TURMAS).map((nome) => ({ nome, bg: nome === s.curso ? '#D5EBDA' : '#FFFFFF', pick: () => this.setState({ curso: nome, turma: TURMAS[nome][0], tela: 'turma' }) })),
+      turmas: TURMAS[s.curso].map((nome) => ({ nome, bg: nome === s.turma ? '#BFE0C7' : '#EEF3EF', pick: () => { topo(); this.setState({ turma: nome, tela: 'lista' }); } })),
+      aoRolar: this.aoRolar, subir: this.rolar(-450), descer: this.rolar(450), pegarBarra: this.pegarBarra, arrastarBarra: this.arrastarBarra,
+      corSubir: pos < 0.005 ? '#84958A' : '#186B2E', corDescer: pos > 0.995 || visivel === 1 ? '#84958A' : '#186B2E',
+      barraAltura: visivel * 100 + '%', barraTopo: pos * (1 - visivel) * 100 + '%',
+      alunos: todos.filter((a) => a.pendente).concat(todos.filter((a) => a.feito)),
+      listaRef: this.listaRef,
+      modalConfirma: tela === 'confirmar', aviso: tela === 'registrado',
+      nomeEscolhido: NOMES[s.alvo], matriculaEscolhida: 'Matrícula ' + mat(s.alvo),
+      pergunta: s.valor ? 'Você vai almoçar hoje?' : 'Você não vai almoçar hoje?',
+      textoConfirma: s.valor ? 'Sim, vou almoçar' : 'Isso, não vou almoçar',
+      corConfirma: s.valor ? '#186B2E' : '#B3161B',
+      avisoTexto: s.valor ? 'Bom almoço!' : 'Você não vai almoçar hoje.',
+      confirmar: this.confirmar, fechar: () => this.setState({ tela: 'lista' })
+    };
+  }
+}
+</script>
+</body>
+</html>

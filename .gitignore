@@ -221,3 +221,59 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# ===== Regras do projeto (ficam por último e prevalecem) =====
+
+# Dados reais de alunos: nunca vão para o Git
+/dados/*
+!/dados/LEIA-ME.md
+*.[xX][lL][sS]
+*.[xX][lL][sS][xX]
+*.[xX][lL][sS][mM]
+*.[xX][lL][sS][bB]
+*.[oO][dD][sS]
+*.[cC][sS][vV]
+*.[pP][dD][fF]
+
+# Bancos e backups
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.db
+*.db-*
+*.sql
+*.dump
+*.sql.gz
+*.dump.gz
+
+# Segredos
+.env
+.env.*
+!.env.exemplo
+*.pem
+*.key
+
+# Arquivos enviados e gerados
+/servidor/media/
+/servidor/staticfiles/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Sistema e editor
+.DS_Store
+.idea/
+.vscode/
+.claude/settings.local.json
+
+# Cópias de trabalho dos specs em paralelo
+/.worktrees/

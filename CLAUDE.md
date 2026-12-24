@@ -1,0 +1,92 @@
+# Refeitório Estudantil: IFSertãoPB, Campus Sousa
+
+Sistema que registra quem almoça nos dois refeitórios do campus, Sede e São Gonçalo, a 17 km um do outro. São duas aplicações:
+
+- **`servidor/`**: Django + PostgreSQL, em contêiner numa VPS. Área administrativa, API de sincronização e relatórios.
+- **`terminal/`**: Flask + SQLite, num TV Box com Armbian, um por refeitório. Só a tela do aluno, em modo quiosque.
+
+Leia antes de codar:
+
+- `INTENT.md`: objetivo, escopo, critérios de pronto, fases e questões em aberto.
+- `docs/regras-e-dados.md`: modelo de dados, sincronização, importação e relatórios.
+- `docs/tela-aluno/`: visual aprovado da tela do aluno.
+- `docs/administrativo/`: telas de referência da área administrativa.
+
+## Stack
+
+| Parte | Escolha |
+|---|---|
+| Servidor | Python 3.12+, Django 5.2 LTS, PostgreSQL, Gunicorn, Docker Compose |
+| Interface administrativa | Templates do Django + Bootstrap 5, sem etapa de build |
+| Gráficos | Apache ECharts, só no servidor |
+| Planilhas | openpyxl para `.xlsx`, xlrd para `.xls` |
+| Terminal | Flask, SQLite, HTML, CSS e JavaScript puros |
+
+Não acrescente React, Vue, Tailwind, Node, Celery ou Redis. Se achar que precisa de uma dependência nova, explique o motivo e pergunte antes.
+
+## Regras que não podem ser quebradas
+
+1. **O terminal funciona sem internet.** A tela só fala com o Flask local. Nenhum clique do aluno espera a VPS.
+2. **Grava local primeiro.** O aviso "Registrado" só aparece depois do commit no SQLite.
+3. **Nada de teclado no terminal.** Tudo funciona com toque ou mouse. Sem hover, duplo clique ou gesto obrigatório. Alvos de toque com pelo menos 48 px.
+4. **O terminal é leve.** Sem framework JavaScript, CDN ou fonte externa. Todo arquivo é servido localmente.
+5. **A tela do aluno não tem cadastro nem link para a área administrativa.**
+6. **Matrícula é a chave do aluno**, sempre como texto. Aluno nunca é apagado: fica inativo e mantém o histórico.
+7. **Todo registro guarda** data, hora, refeição, tipo, refeitório e a turma do aluno naquele dia.
+8. **Só o almoço é usado agora**, mas café e janta já existem no modelo e no cadastro de cardápio.
+9. **Nada pode incentivar o uso de celular pelo aluno na escola**, porque a lei restringe.
+
+## Dados pessoais
+
+Há menores de idade no sistema. Por isso:
+
+- Guarde do aluno só matrícula, nome, curso, turma e situação. Ignore as outras colunas da planilha.
+- Apague a planilha enviada depois da importação.
+- Planilhas reais ficam só em `dados/`, que o Git ignora. Bancos SQLite e backups também são ignorados.
+- Leia de `dados/` só o necessário para entender o formato: cabeçalhos e tipos das colunas. Prefira um script que não mostre nomes.
+- **Nunca copie dado real de aluno** para código, teste, fixture, seed, exemplo, documento, log ou commit. Invente nomes e matrículas, como "Aluno Exemplo Almeida".
+- Teste de importação gera a planilha fictícia na hora, em pasta temporária.
+- Nunca use `git add -f` nem afrouxe o `.gitignore` sem perguntar. Antes de cada commit, confira a lista de arquivos.
+- Nunca coloque segredo no Git.
+- Use HTTPS entre terminal e servidor, com um token por terminal que possa ser revogado.
+
+## Convenções
+
+- Código, banco, interface e commits em português. Nomes de código sem acento.
+- Fuso `America/Fortaleza`. Data e hora com fuso em todo lugar.
+- Regra de negócio fica em `services.py`, não em view nem em template.
+- Permissões pelos grupos do Django. Confira no servidor, não só escondendo o botão.
+- Configuração por variável de ambiente, com um `.env.exemplo` versionado.
+
+## Como trabalhar
+
+O caminho é sempre: **intent, dúvidas, specs, testes, código**. O passo a passo está em `specs/LEIA-ME.md`. Leia antes de começar uma fase.
+
+1. Questione o `INTENT.md` e resolva as dúvidas com o responsável antes de escrever spec.
+2. Escreva os specs só da fase atual, pequenos e desacoplados, e espere o ok.
+3. Para cada spec aprovado, chame o agente `testador` e só depois o `codificador`.
+4. Confira você mesmo o resultado dos dois antes de juntar ao `main`.
+5. Use paralelo só entre specs independentes.
+
+- Siga as fases do `INTENT.md`, uma por vez. Mostre funcionando antes de passar para a próxima.
+- Se uma regra mudar, atualize o documento no mesmo commit.
+- Só diga que algo funciona depois de rodar. Se não testou no TV Box, diga isso.
+
+## Desenvolvimento guiado por testes (TDD)
+
+Toda regra de negócio, rota da API e permissão nasce de um teste. Quem escreve o teste não escreve o código:
+
+1. O `testador` escreve os testes a partir do spec e vê falharem pelo motivo certo.
+2. O `codificador` escreve o mínimo de código para passar, sem tocar nos testes.
+3. Com todos os testes passando, ele melhora o código.
+
+- Comece pela importação, pela sincronização, pela troca de registro e pela data ao ligar. São as que causam perda ou erro de dado.
+- Defeito encontrado: primeiro um teste que o reproduz, depois a correção.
+- Nunca apague, pule ou enfraqueça um teste para ele passar. Se o teste estiver errado, explique e pergunte.
+- Teste o comportamento, não a implementação. Use banco de verdade: PostgreSQL no servidor e SQLite no terminal.
+- Aparência, HTML e CSS não precisam de teste antes. Confira abrindo a tela e comparando com as imagens em `docs/`.
+- Ferramentas: `pytest`, e `pytest-django` no servidor.
+
+## Comandos
+
+Ainda não existem. Crie na fase 0 e registre aqui como subir o servidor, subir o terminal, rodar os testes e gerar dados fictícios.

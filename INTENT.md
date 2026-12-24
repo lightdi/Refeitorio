@@ -147,6 +147,10 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 
 - **Fase 1:** limpar espaços sobrando em nomes e matrículas, no cadastro e na importação. Hoje "Informática " é aceito como outro curso.
 - **Fase 3:** índice para achar os registros não enviados. Sem ele, o terminal lê a tabela inteira a cada envio.
+- **Fase 3:** a hora do registro é lida antes de esperar a trava do banco. Em dois toques opostos no mesmo instante, a última mudança pode ficar com a hora mais antiga, e o servidor escolheria a errada.
+- **Fase 3:** a tela do aluno só recarrega o cardápio e as turmas na virada do dia ou ao reabrir. A sincronização precisa avisar a tela. Também falta definir onde ficam as fotos sincronizadas.
+- **Fase 5:** o quiosque só pode abrir a tela depois que `/saude/` responder. Sem isso, o navegador fica preso no erro dele.
+- **Fase 5:** o fuso do Armbian precisa ser `America/Fortaleza`, porque o ajuste da data usa o fuso do sistema.
 - **Fase 5:** a instalação no TV Box precisa garantir o pacote `tzdata`. Sem ele, o terminal não sobe. Medir no aparelho quanto demora a conferência do banco ao ligar.
 - **Antes da fase 5:** cookies seguros, HSTS e `Cache-Control: no-store` nas páginas com dados, para o botão Voltar não mostrar nada depois de sair.
 - **Antes da fase 5:** prazo curto de conexão com o banco. Com ele travado, `/saude/` demora cerca de 30 segundos e devolve 500 em vez de 503.

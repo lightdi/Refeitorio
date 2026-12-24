@@ -117,4 +117,12 @@ Testes do terminal, dentro de `terminal/`:
 .venv/bin/pytest
 ```
 
-Ainda faltam, nos specs da fase 0: subir o servidor, subir o terminal e gerar dados fictícios.
+Subir o terminal, dentro de `terminal/`, só em `http://127.0.0.1:8000` (confira em `/saude/`):
+
+```bash
+.venv/bin/python -m refeitorio_terminal
+```
+
+`TERMINAL_BANCO` e `TERMINAL_PORTA` vêm do ambiente; o arquivo `.env` não é lido sozinho.
+
+Ainda faltam, nos specs da fase 0: subir o servidor e gerar dados fictícios.

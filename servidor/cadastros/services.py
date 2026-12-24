@@ -1,6 +1,6 @@
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Count, Prefetch, Q
-from psycopg.errors import UniqueViolation
+from psycopg.errors import DeadlockDetected, UniqueViolation
 
 from cadastros.excecoes import RegraDeCadastro
 from cadastros.models import Aluno, Curso, Refeitorio, Turma
@@ -152,9 +152,10 @@ def _gravar(objeto, nome, mensagem_repetido):
     try:
         with transaction.atomic():
             objeto.save()
-    except IntegrityError as erro:
+    except (IntegrityError, OperationalError) as erro:
         # Quem decide é o banco: consultar antes não pega dois salvamentos ao mesmo tempo.
-        if isinstance(erro.__cause__, UniqueViolation):
+        # O impasse acontece quando duas pessoas trocam nomes entre si.
+        if isinstance(erro.__cause__, (UniqueViolation, DeadlockDetected)):
             raise RegraDeCadastro(mensagem_repetido) from erro
         raise
     return objeto

@@ -138,10 +138,10 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 17. **Respondida.** Cada terminal tem na configuração o endereço do servidor e o do backup, que pode estar habilitado ou não. Assim cada refeitório pode usar uma máquina própria ou a mesma. O serviço de backup fica para depois.
 18. **Fase 3.** Além da rotina de 5 minutos, enviar logo depois de cada registro, em segundo plano? Sugestão: sim.
 19. **Fase 2.** Com o banco corrompido ao ligar, o terminal não sobe. Sugestão: guardar o arquivo estragado à parte, criar um novo e recuperar os dados do servidor.
-20. **Fase 1.** Dá para incluir, trocar de turma e inativar um aluno à mão, além da planilha? Sugestão: sim.
-21. **Fase 1.** Um usuário pode ter os dois perfis, Cardápio e Alunos? Sugestão: sim.
-22. **Fase 1.** Quem esquece a senha faz o quê? Sugestão: o superusuário define uma provisória, trocada no primeiro acesso.
-23. **Fase 1.** Aluno do superior em mais de um período: fica uma turma só por aluno, e vale a última importada? Sugestão: sim, importando pelo período oficial.
+20. **Respondida.** Dá para incluir, corrigir o nome, trocar de turma e inativar um aluno à mão, além da planilha.
+21. **Respondida.** Um usuário pode ter os dois perfis, Cardápio e Alunos.
+22. **Respondida.** Quem esquece a senha pede ao superusuário, que define uma provisória. Ela é trocada no primeiro acesso.
+23. **Respondida.** Cada aluno tem uma turma só, e vale a última importada. No superior, importar pelo período oficial.
 
 ## Pendências técnicas
 
@@ -149,3 +149,4 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 - **Fase 1:** conferir se o Caddy serve os estáticos de verdade, quando entrar o Bootstrap.
 - **Antes da fase 5:** cookies seguros e HSTS.
 - **Antes da fase 5:** prazo curto de conexão com o banco. Com ele travado, `/saude/` demora cerca de 30 segundos e devolve 500 em vez de 503.
+- **Antes da fase 5:** limite de tentativas ao entrar. O sistema ficará na internet com dados de menores.

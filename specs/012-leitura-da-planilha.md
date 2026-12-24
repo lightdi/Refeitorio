@@ -1,0 +1,45 @@
+# 012: leitura da planilha
+
+- **Fase:** 1
+- **Situação:** Rascunho
+- **Depende de:** fase 0
+- **Pode ser paralelo com:** 007, 008, 009, 010 ou 011
+
+## Objetivo
+
+O sistema lê a planilha pelo modelo escolhido e devolve só matrícula e nome, ou diz exatamente o que está errado. Não toca no banco.
+
+## Contrato
+
+- `cadastros.planilhas.MODELOS`: dicionário em ordem, da chave para o modelo, que tem `nome` para a tela. O primeiro é `google_classroom`, "Relatório de e-mails (Google Classroom)".
+- `cadastros.planilhas.ler_planilha(arquivo, modelo)`: recebe um arquivo binário aberto e a chave do modelo. Devolve `PlanilhaLida(linhas, turma)`, em que `linhas` é uma lista de `LinhaAluno(linha, matricula, nome)` e `turma` é `None` neste modelo.
+- Erro: `PlanilhaInvalida`, com `erros`, uma lista de mensagens para a tela. Aponta o número da linha como no Excel e nunca inclui nome de aluno.
+- Aceita `.xls` e `.xlsx`, reconhecidos pelo conteúdo, não pela extensão. Lê só a primeira aba, com o cabeçalho na linha 1.
+- Acha as colunas pelo cabeçalho, sem depender de posição, acento, maiúsculas ou espaços.
+- Linha toda vazia é ignorada. Espaços sobrando são limpos.
+- Recusa: arquivo que não é Excel ou está corrompido, mais de 2 MB, mais de 1.000 linhas, coluna obrigatória faltando ou repetida, nenhuma linha de aluno, matrícula ou nome vazio, matrícula repetida, matrícula com espaço no meio ou com mais de 30 caracteres, e matrícula em célula numérica, porque pode ter perdido zeros.
+- As outras colunas, como o e-mail, não são guardadas nem devolvidas.
+
+## Critérios de aceite
+
+- **CA-01:** Dado um `.xls` e um `.xlsx` no formato do modelo, então as linhas saem iguais, com a matrícula em texto e os zeros à esquerda.
+- **CA-02:** Dadas colunas em outra ordem e cabeçalhos com acento e maiúsculas diferentes, então lê do mesmo jeito.
+- **CA-03:** Dada uma coluna obrigatória faltando, então a mensagem diz qual.
+- **CA-04:** Dada matrícula vazia, repetida ou numérica, então o erro aponta cada linha.
+- **CA-05:** Dados vários erros, então todos aparecem de uma vez.
+- **CA-06:** Dado um arquivo de texto com extensão `.xls`, ou um Excel cortado, então é recusado com mensagem clara, sem outro tipo de erro.
+- **CA-07:** Dado qualquer resultado ou erro, então o e-mail não aparece nele, nem nome de aluno nas mensagens de erro.
+- **CA-08:** Dado um arquivo acima do limite de tamanho ou de linhas, então é recusado.
+
+## Arquivos
+
+- Criar: `servidor/cadastros/planilhas.py`, testes, que geram as planilhas fictícias na hora
+- Alterar: `servidor/requirements.txt` (`openpyxl` e `xlrd`), `servidor/requirements-dev.txt` (`xlwt`, só para o teste gerar `.xls`)
+
+## Fora deste spec
+
+- Tela, banco e outros modelos.
+
+## Dúvidas
+
+Nenhuma.

@@ -4,6 +4,7 @@ O que é novo é importado dentro das funções para cada critério falhar por s
 """
 
 import pytest
+from django.db import IntegrityError, transaction
 
 from cadastros.models import Aluno, Curso, Turma
 
@@ -105,7 +106,9 @@ def test_ca03_matricula_aceita(turma, digitada, gravada):
 
 @pytest.mark.parametrize(
     "matricula",
-    ["", "   ", "12 34", "12\t34", "12-34", "12/34", "12_34", "12ç4", "É123", "１２３", "12²", "9" * 31],
+    ["", "   ", "12 34", "12\t34", "12-34", "12/34", "12_34", "12ç4", "É123", "１２３", "12²", "9" * 31]
+    # Sem número, poderia se confundir com um endereço.
+    + ["novo", "importar", "ABC"],
 )
 def test_ca06_matricula_invalida_e_recusada(turma, matricula):
     confere_recusa(incluir, matricula=matricula, nome="Aluno Exemplo Almeida", turma=turma)
@@ -125,6 +128,15 @@ def test_ca04_matricula_repetida_e_recusada(turma, outra, ativo, digitada):
     criar(turma, matricula="00ab", ativo=ativo)
 
     confere_recusa(incluir, matricula=digitada, nome="Aluna Exemplo Dantas", turma=outra)
+
+
+def test_ca04_o_banco_recusa_matricula_que_so_muda_a_caixa(turma, outra):
+    criar(turma, matricula="ab1")
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        criar(outra, matricula="AB1")
+
+    assert Aluno.objects.get().pk == "ab1"
 
 
 def test_ca04_zeros_a_esquerda_diferenciam_a_matricula(turma):
@@ -200,6 +212,24 @@ def test_contrato_mover_ativo_para_turma_inativa_e_recusado(turma, turma_inativa
 
 def test_contrato_reativar_em_turma_inativa_e_recusado(turma_inativa):
     confere_recusa(alterar, criar(turma_inativa, ativo=False), ativo=True)
+
+
+@pytest.mark.parametrize("ativo", [True, False], ids=["ativo", "inativo"])
+def test_contrato_inativo_nao_vai_para_outra_turma_inativa(turma, turma_inativa, ativo):
+    aluno = criar(turma, ativo=ativo)
+
+    confere_recusa(alterar, aluno, turma=turma_inativa, ativo=False)
+
+
+def test_contrato_inativo_sai_de_uma_turma_inativa_so_para_ativa(curso, turma, turma_inativa):
+    aluno = criar(turma_inativa, ativo=False)
+    encerrada = Turma.objects.create(curso=curso, nome="Outra Encerrada", ativa=False)
+
+    confere_recusa(alterar, aluno, turma=encerrada)
+    alterar(aluno, turma=turma)
+
+    lido = Aluno.objects.get()
+    assert (lido.turma, lido.ativo) == (turma, False)
 
 
 def test_contrato_reativar_mudando_para_turma_ativa_e_aceito(turma, turma_inativa):

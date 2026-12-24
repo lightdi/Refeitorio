@@ -169,6 +169,14 @@ def test_ca01_filtro_por_curso_junta_as_turmas_dele(navegador, turma, outra):
     ]
 
 
+def test_contrato_turma_de_outro_curso_e_ignorada(navegador, turma, outra):
+    criar(turma, "1", "Aluno Exemplo Dantas")
+    criar(outra, "2", "Aluno Exemplo Lima")
+
+    filtro = {"curso": turma.curso_id, "turma": outra.pk}
+    assert nomes(navegador.get("/alunos/", filtro)) == ["Aluno Exemplo Dantas"]
+
+
 @pytest.mark.parametrize(
     ("filtro", "esperados"),
     [
@@ -261,9 +269,10 @@ def test_contrato_lista_vazia_abre(navegador):
 
 
 def test_contrato_50_por_pagina(navegador, turma):
-    # Nomes repetidos: ninguém pode sumir nem aparecer nas duas páginas.
+    # Nomes iguais, gravados fora de ordem: o desempate é pela matrícula, para ninguém
+    # sumir nem aparecer nas duas páginas.
     Aluno.objects.bulk_create(
-        Aluno(matricula=f"M{n:03}X", nome="Aluno Exemplo Almeida", turma=turma)
+        Aluno(matricula=f"M{n * 7 % 60:03}X", nome="Aluno Exemplo Almeida", turma=turma)
         for n in range(60)
     )
 
@@ -273,7 +282,7 @@ def test_contrato_50_por_pagina(navegador, turma):
     )
 
     assert (len(primeira), len(segunda)) == (50, 10)
-    assert len({*primeira, *segunda}) == 60
+    assert primeira + segunda == [f"M{n:03}X" for n in range(60)]
 
 
 def test_contrato_exatamente_50_nao_tem_pagina_2(navegador, turma):
@@ -319,25 +328,38 @@ def test_contrato_a_paginacao_mantem_os_filtros(navegador, turma, outra):
         assert {*vistos[0], *vistos[1]} <= esperados
 
 
-def test_contrato_mostra_o_total_de_ativos_e_de_turmas(navegador):
+@pytest.mark.parametrize(
+    "filtro",
+    [{}, {"situacao": "inativos"}, {"situacao": "todos"}, {"busca": "zzz"}, {"turma": True}, {"curso": True}],
+    ids=["sem-filtro", "inativos", "todos", "busca", "turma", "curso"],
+)
+def test_contrato_totais_sao_os_gerais_mesmo_com_filtro(navegador, outra, filtro):
     curso = Curso.objects.create(nome="Curso Exemplo")
     turmas = [
-        Turma.objects.create(curso=curso, nome=f"Turma {letra}") for letra in "ABCDEFGHIJKLM"
+        Turma.objects.create(curso=curso, nome=f"Turma {letra}") for letra in "ABCDEFGHIJKL"
     ]
+    encerrada = Turma.objects.create(curso=curso, nome="Encerrada", ativa=False)
     Aluno.objects.bulk_create(
         Aluno(
             matricula=f"M{n:03}X",
             nome="Aluno Exemplo Almeida",
-            turma=turmas[n % 13],
+            turma=turmas[n % 12] if n < 63 else encerrada,
             ativo=n < 63,
         )
         for n in range(67)
     )
+    if "turma" in filtro:
+        filtro = {"turma": turmas[0].pk}
+    if "curso" in filtro:
+        filtro = {"curso": outra.curso_id}
 
-    encontrados = re.findall(r"\b\d+\b", texto(navegador.get("/alunos/")))
+    encontrados = set(re.findall(r"\b\d+\b", texto(navegador.get("/alunos/", filtro))))
 
-    assert {"63", "13"} <= set(encontrados)
-    assert "67" not in encontrados
+    # 12 turmas com aluno e 1 ativa sem aluno (`outra`); a encerrada não conta.
+    assert {"63", "13"} <= encontrados
+    assert not {"12", "14"} & encontrados
+    if not filtro:
+        assert "67" not in encontrados
 
 
 def test_contrato_lista_nao_faz_uma_consulta_por_aluno(navegador, turma):
@@ -419,7 +441,7 @@ def test_ca04_matricula_repetida_leva_ao_aluno_existente(navegador, turma, ativo
     assert retrato() == antes
 
 
-@pytest.mark.parametrize("matricula", ["", "   ", "12 34", "12-34", "12\x0034", "12\u200b34", "9" * 31])
+@pytest.mark.parametrize("matricula", ["", "   ", "12 34", "12-34", "12\x0034", "12\u200b34", "9" * 31, "novo"])
 def test_ca06_matricula_invalida_volta_ao_formulario(navegador, turma, matricula):
     resposta = navegador.post(
         "/alunos/novo/",
@@ -497,7 +519,10 @@ def test_ca05_inativar_pela_tela_nao_apaga(navegador, aluno):
 def test_contrato_nome_de_inativo_em_turma_inativa_pela_tela(navegador, turma):
     criar(turma, "0012", "Aluno Exemplo Almeida", ativo=False)
     Turma.objects.update(ativa=False)
-    assert opcoes_de_turma(navegador.get("/alunos/0012/"))[1] == {str(turma.pk)}
+    encerrada = Turma.objects.create(curso=turma.curso, nome="Encerrada", ativa=False)
+    valores, marcados = opcoes_de_turma(navegador.get("/alunos/0012/"))
+    assert marcados == {str(turma.pk)}
+    assert str(encerrada.pk) not in valores
     dados = {"nome": "Aluno Exemplo Barbosa", "turma": turma.pk}
 
     reativar = navegador.post("/alunos/0012/", {**dados, "ativo": "on"})

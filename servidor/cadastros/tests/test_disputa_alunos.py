@@ -141,3 +141,20 @@ def test_ca04_mesma_matricula_ao_mesmo_tempo_nao_da_erro_500(turma):
     assert 'href="/alunos/0012/"' in resposta.content.decode()
     lido = Aluno.objects.get()
     assert (lido.nome, lido.turma) == ("Aluno Exemplo Almeida", turma)
+
+
+def test_ca04_matricula_que_so_muda_a_caixa_ao_mesmo_tempo_grava_uma(turma):
+    from cadastros.excecoes import RegraDeCadastro
+    from cadastros.services import incluir_aluno
+
+    # Em turmas diferentes, a trava da turma não ajuda: quem decide é o banco.
+    outra = Turma.objects.create(curso=turma.curso, nome="Outra Turma")
+    nome = "Aluno Exemplo Almeida"
+
+    saida = ao_mesmo_tempo(
+        lambda: incluir_aluno(matricula="ab1", nome=nome, turma=turma),
+        lambda: incluir_aluno(matricula="AB1", nome=nome, turma=outra),
+    )
+
+    assert isinstance(saida, RegraDeCadastro), repr(saida)
+    assert list(Aluno.objects.values_list("pk", "turma")) == [("ab1", turma.pk)]

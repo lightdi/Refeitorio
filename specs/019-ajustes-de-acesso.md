@@ -1,7 +1,7 @@
 # 019: ajustes de acesso
 
 - **Fase:** 1
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 009
 - **Pode ser paralelo com:** qualquer spec do terminal
 

@@ -23,7 +23,7 @@ Numa correção, você recebe também a lista de defeitos e os arquivos afetados
 2. Escreva o mínimo de código para passar, seguindo o contrato e os arquivos previstos no spec.
 3. Enquanto trabalha, rode só os testes do spec.
 4. Com eles passando, melhore o código sem mudar o comportamento.
-5. No fim, rode a suíte completa da aplicação uma vez. Se algo falhar, corrija e rode de novo.
+5. No fim, rode a suíte completa da aplicação uma vez, com `.claude/scripts/testar.sh servidor` ou `terminal`, na raiz da pasta de trabalho. Se algo falhar, corrija e rode de novo.
 6. Faça commit com a mensagem `feat(NNN): resumo`.
 
 ## Limites

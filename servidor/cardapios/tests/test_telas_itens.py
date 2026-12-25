@@ -4,6 +4,7 @@ import html
 import re
 import threading
 import time
+import unicodedata
 from urllib.parse import urlsplit
 
 import pytest
@@ -227,6 +228,35 @@ def test_ca03_item_pode_mudar_a_caixa_do_proprio_nome(cardapio):
     confere_volta_a_lista(cardapio.post(endereco(item), formulario("Feijão Carioca")))
 
     assert Item.objects.get().nome == "Feijão Carioca"
+
+
+@pytest.mark.parametrize("digitado", ["Pão francês", "PÃO FRANCÊS"])
+def test_ca03_item_com_o_acento_separado_da_letra_e_o_mesmo(cardapio, digitado):
+    Item.objects.create(nome=unicodedata.normalize("NFC", "Pão francês"))
+    outro = Item.objects.create(nome="Arroz")
+    antes = retrato()
+    separado = unicodedata.normalize("NFD", digitado)
+    assert separado != digitado
+
+    for rota in (NOVO, endereco(outro)):
+        pagina = conteudo(cardapio.post(rota, formulario(separado)))
+        assert "já existe" in pagina.lower()
+
+    assert retrato() == antes
+
+
+def test_ca03_acento_separado_e_gravado_junto_ao_incluir_e_ao_editar(cardapio):
+    junto = unicodedata.normalize("NFC", "Pão francês")
+    separado = unicodedata.normalize("NFD", junto)
+
+    confere_volta_a_lista(cardapio.post(NOVO, formulario(separado)))
+    item = Item.objects.get()
+    assert item.nome == junto
+    confere_volta_a_lista(cardapio.post(endereco(item), formulario(separado)))
+    assert Item.objects.get().nome == junto
+
+    # Na outra ordem: o primeiro veio separado, e o segundo, junto.
+    assert "já existe" in conteudo(cardapio.post(NOVO, formulario(junto))).lower()
 
 
 @pytest.mark.django_db(transaction=True)

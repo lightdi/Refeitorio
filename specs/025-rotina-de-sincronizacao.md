@@ -26,6 +26,8 @@ O terminal envia os almoços e recebe alunos, turmas, cardápios e fotos em segu
 - **Pacote coerente:** todos os campos do contrato, com o tipo certo, sem chave repetida, com todo aluno numa turma do pacote e toda turma num curso do pacote.
 - **Fotos:** só nomes no formato `<64 letras ou números hexadecimais>.jpg`. Falha numa foto não desfaz os dados nem impede as outras; tenta de novo no próximo ciclo.
 - **Banco:** a rotina nunca renomeia nem cria o banco no lugar do Flask. Se ele faltar ou estiver corrompido, avisa e espera. Abre a conexão a cada ciclo, porque o Flask pode trocar o arquivo ao ligar.
+- A rotina abre o banco sem mudar o modo do diário (`journal_mode`) e espera enquanto as tabelas não existirem, para não atrapalhar o Flask na primeira ligada.
+- `agora` ausente, sem fuso, anterior à data fixa do 018 ou depois de 2100 invalida a resposta inteira: nada é marcado como enviado nem gravado.
 - Só uma rotina por banco: a segunda avisa e sai.
 
 ## Critérios de aceite

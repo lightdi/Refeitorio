@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from cadastros.excecoes import RegraDeCadastro
-from cadastros.services import _gravar, _travar
+from cadastros.services import gravar, travar
 from refeicoes.models import Terminal
 
 BYTES_DO_TOKEN = 32
@@ -58,16 +58,16 @@ def _situacao(terminal, limite):
 @transaction.atomic
 def salvar_terminal(objeto=None, *, nome, refeitorio, ativo):
     # Lido de novo, com a linha travada: o token pode ter sido revogado há pouco.
-    terminal = _travar(objeto) if objeto else Terminal()
+    terminal = travar(objeto) if objeto else Terminal()
     terminal.refeitorio = refeitorio
     terminal.ativo = ativo
-    return _gravar(terminal, nome, "Já existe um terminal com esse nome.")
+    return gravar(terminal, nome, "Já existe um terminal com esse nome.")
 
 
 @transaction.atomic
 def gerar_token(terminal):
     """Devolve o token, que não fica guardado em lugar nenhum. O anterior deixa de valer."""
-    atual = _travar(terminal)
+    atual = travar(terminal)
     if not atual.ativo:
         raise RegraDeCadastro("Terminal inativo. Ative antes de gerar o token.")
     token = TokenNovo(secrets.token_urlsafe(BYTES_DO_TOKEN))

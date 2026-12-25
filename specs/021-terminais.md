@@ -15,6 +15,7 @@ O superusuário cadastra os terminais e gera o token de cada um. Sem ele, nenhum
 - O token tem ao menos 256 bits, aparece uma única vez, ao ser gerado, e só o resumo SHA-256 fica no banco. Gerar outro invalida o anterior na hora. Revogar deixa o terminal sem token.
 - `refeicoes.services.terminal_do_token(token)`: devolve o terminal ativo ou `None`.
 - Gerar e revogar são POST em `/terminais/<id>/gerar-token/` e `/terminais/<id>/revogar-token/`. O token aparece na própria resposta, com `Cache-Control: no-store`, e não passa por sessão, mensagem nem endereço.
+- Com token existente, gerar outro e revogar pedem confirmação na tela, sem JavaScript: o primeiro clique só mostra o aviso, com o nome do terminal, de que ele fica sem sincronizar até receber o token novo no `.env`; o segundo envia. Gerar o primeiro token não pede confirmação.
 - Inativar não apaga o token, mas ele deixa de valer até reativar. Terminal inativo não gera token: a tela diz para ativar antes. Terminal não é apagado.
 - Terminal novo só escolhe refeitório ativo; na edição, o atual continua na lista mesmo inativo.
 - A lista mostra refeitório, situação, última sincronização e recusados. Terminal ativo e com token, sem sincronizar há mais de 24 horas ou que nunca sincronizou, aparece como "Sem contato".
@@ -30,8 +31,8 @@ O superusuário cadastra os terminais e gera o token de cada um. Sem ele, nenhum
 
 ## Arquivos
 
-- Criar: serviços, telas, templates e testes em `servidor/refeicoes/`
-- Alterar: `servidor/config/urls.py`, `servidor/contas/menu.py`
+- Criar: serviços, telas e testes em `servidor/refeicoes/`; templates em `servidor/templates/refeicoes/`
+- Alterar: `servidor/config/urls.py`, `servidor/contas/menu.py`, `servidor/cadastros/services.py` (só os nomes de `gravar` e `travar`)
 
 ## Fora deste spec
 

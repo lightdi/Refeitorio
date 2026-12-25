@@ -141,6 +141,18 @@ def test_contrato_sem_o_codigo_do_csrf_e_recusado(rota):
 
 
 @pytest.mark.parametrize("rota", DE_POST)
+def test_contrato_o_formulario_da_pagina_e_aceito_com_o_csrf_ligado(rota):
+    criar_cardapio(QUINTA, "Arroz")
+    antes = retrato()
+    pessoa = cliente("Cardápio", enforce_csrf_checks=True)
+
+    formulario = editar(pessoa, QUINTA).formulario(rota)
+    confere_volta(pessoa.post(rota, formulario.campos))
+
+    assert retrato() != antes
+
+
+@pytest.mark.parametrize("rota", DE_POST)
 def test_contrato_get_em_rota_de_post_da_405(navegador, rota):
     dados = dados_que_mudariam()
     antes = retrato()
@@ -377,6 +389,31 @@ def test_ca01_mudar_a_ordem_incluir_e_tirar(navegador, ordem):
     ]
 
 
+@pytest.mark.parametrize("nomes", [[], ["Suco", "Bife"]], ids=["vazio", "existente"])
+def test_ca01_da_para_incluir_um_item_sem_javascript(navegador, nomes):
+    """O navegador envia os campos da página, com o item marcado no seletor."""
+    if nomes:
+        criar_cardapio(QUINTA, *nomes)
+    (arroz,) = criar_itens("Arroz")
+    formulario = editar(navegador, QUINTA).edicao(QUINTA)
+    (seletor,) = [
+        e
+        for e in formulario.elemento.todos()
+        if e.tag == "select"
+        and str(arroz.pk) in [o["value"] for o in e.todos() if o.tag == "option"]
+    ]
+    dados = dict(formulario.campos)
+    if seletor["name"]:
+        # Ele é o último dos `itens` e vinha sem nada escolhido.
+        *outros, vazio = dados[seletor["name"]]
+        assert vazio == ""
+        dados[seletor["name"]] = [*outros, str(arroz.pk)]
+
+    confere_volta(navegador.post(endereco(QUINTA), dados))
+
+    assert gravado(QUINTA) == ([*nomes, "Arroz"], None)
+
+
 def test_ca01_a_edicao_abre_com_o_que_esta_gravado(navegador):
     foto = criar_foto("Bife acebolado")
     criar_foto("Outra foto")
@@ -412,8 +449,17 @@ def test_contrato_dia_invalido_nao_abre_a_edicao(navegador, dia):
     assert pagina.edicao() is None
 
 
-def test_contrato_dia_de_outra_semana_nao_da_erro(navegador):
-    abrir(navegador, semana=str(QUARTA), dia=str(QUARTA + SEMANA))
+@pytest.mark.parametrize(
+    "dia", [QUARTA + SEMANA, SABADO + SEMANA, DOMINGO - SEMANA], ids=str
+)
+def test_contrato_dia_de_outra_semana_e_ignorado(navegador, dia):
+    criar_cardapio(dia, "Sopa")
+
+    pagina = abrir(navegador, semana=str(QUARTA), dia=str(dia))
+
+    assert list(pagina.dias) == DIAS_UTEIS
+    assert pagina.edicao() is None
+    assert "Sopa" not in pagina.dias[QUARTA].texto
 
 
 # Recusas

@@ -63,6 +63,8 @@ class Servidor:
         def conversar():
             try:
                 conexao.connect()
+                # A conexão esquece o soquete se o servidor avisar que vai fechá-la.
+                fim["soquete"] = conexao.sock
                 # A procura do nome pode acabar depois do prazo: não envia mais nada.
                 if not desistiu.is_set():
                     fim["conteudo"] = self._conversar(conexao, metodo, rota, corpo)
@@ -77,7 +79,7 @@ class Servidor:
         linha.join(prazo)
         if linha.is_alive():
             desistiu.set()
-            _cortar(conexao)
+            _cortar(fim.get("soquete"))
             raise Falha("o servidor não respondeu no prazo")
         if "erro" in fim:
             raise _explicar(fim["erro"]) from None
@@ -108,12 +110,12 @@ class Servidor:
         return conteudo
 
 
-def _cortar(conexao):
+def _cortar(soquete):
     """Solta a leitura presa. Quem fecha a conexão é a linha que a usa."""
-    if conexao.sock is not None:
+    if soquete is not None:
         try:
             # Direto no soquete: o `shutdown` do TLS desligaria a cifra no meio do uso.
-            socket.shutdown(conexao.sock, SHUT_RDWR)
+            socket.shutdown(soquete, SHUT_RDWR)
         except OSError:
             pass  # já fechou
 

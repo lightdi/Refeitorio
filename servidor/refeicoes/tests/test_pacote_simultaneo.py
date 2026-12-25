@@ -222,3 +222,30 @@ def test_contrato_falha_ao_montar_nao_leva_dado_pessoal_ao_log(
     do_json(resposta)
     saida = caplog.text + "".join(capfd.readouterr()) + resposta.content.decode()
     assert not [s for s in ("00123", "Aluno Exemplo", TOKEN) if s in saida]
+
+
+@pytest.mark.parametrize(
+    "enviada", [123, True, ["versao-antiga"], {"versao": "antiga"}], ids=repr
+)
+def test_contrato_falha_ao_montar_com_versao_de_tipo_errado_devolve_nula(
+    base, enviada  # noqa: F811
+):
+    lido = do_json(sincronizar_com_falha("cardapios", versao=enviada))
+
+    assert (lido["versao_dados"], lido["dados"]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("no_banco", "tipo"),
+    [(True, "RaiseException"), (False, "RuntimeError")],
+    ids=["erro-do-banco", "outro-erro"],
+)
+def test_contrato_falha_ao_montar_e_anotada_no_log_sem_dado_pessoal(
+    base, caplog, no_banco, tipo  # noqa: F811
+):
+    """A resposta é 200: sem o log, ninguém saberia que o terminal parou de receber dados."""
+    do_json(sincronizar_com_falha("alunos", registro(base.aluno), no_banco=no_banco))
+
+    [erro] = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert tipo in erro.getMessage()
+    assert not [s for s in ("00123", "Aluno Exemplo", TOKEN) if s in caplog.text]

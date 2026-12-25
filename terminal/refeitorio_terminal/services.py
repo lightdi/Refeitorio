@@ -8,12 +8,23 @@ from zoneinfo import ZoneInfo
 
 from . import banco, relogio
 from .excecoes import AlunoDesconhecido, SemRegistroHoje, TurmaDesconhecida
+from .pacote import CHAVE_VERSAO
 
 FORTALEZA = ZoneInfo("America/Fortaleza")
 # A tela só usa a presença no almoço por enquanto.
 REFEICAO = "almoco"
 TIPO = "presenca"
 CHAVE_ESCOLHA = "ultima_turma"
+
+
+def situacao_dos_dados(caminho):
+    """A versão, vazia antes da primeira sincronização, e 1 se há algum aluno, ou 0."""
+    with _ler(caminho) as conexao:
+        return conexao.execute(
+            "SELECT COALESCE((SELECT valor FROM configuracao WHERE chave = ?), ''), "
+            "EXISTS (SELECT 1 FROM aluno)",
+            (CHAVE_VERSAO,),
+        ).fetchone()
 
 
 def listar_turmas(caminho):

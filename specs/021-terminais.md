@@ -34,7 +34,7 @@ O superusuário cadastra os terminais e gera o token de cada um. Sem ele, nenhum
 ## Arquivos
 
 - Criar: serviços, telas e testes em `servidor/refeicoes/`; templates em `servidor/templates/refeicoes/`
-- Alterar: `servidor/config/urls.py`, `servidor/contas/menu.py`, `servidor/cadastros/services.py` (só os nomes de `gravar` e `travar`)
+- Alterar: `servidor/config/urls.py`, `servidor/contas/menu.py`, `servidor/cadastros/services.py` (`limpar_nome` e os nomes de `gravar` e `travar`)
 
 ## Fora deste spec
 

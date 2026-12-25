@@ -7,9 +7,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# O volume dos estáticos herda o dono desta pasta; sem isso, seria do root.
+# Os volumes dos estáticos e das fotos herdam o dono destas pastas; sem isso, seria o root.
 RUN useradd --create-home --uid 1000 refeitorio \
-    && install -d -o refeitorio -g refeitorio staticfiles
+    && install -d -o refeitorio -g refeitorio staticfiles fotos
 
 COPY . .
 

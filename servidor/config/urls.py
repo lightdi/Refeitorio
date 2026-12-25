@@ -6,4 +6,5 @@ urlpatterns = [
     path("saude/", saude, name="saude"),
     path("", include("contas.urls")),
     path("", include("cadastros.urls")),
+    path("", include("cardapios.urls")),
 ]

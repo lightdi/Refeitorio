@@ -183,7 +183,8 @@ def test_contrato_sem_banco_a_rotina_espera_e_segue_quando_ele_volta(
     if situacao == "corrompido":
         caminho.write_bytes(estragado)
 
-    aberta = rotina(INTERVALO=0.1, ESPERA_DO_REGISTRO=0.1)
+    # O banco novo volta sem a data confirmada: vale o intervalo do spec 026.
+    aberta = rotina(INTERVALO=0.1, INTERVALO_SEM_DATA=0.1, ESPERA_DO_REGISTRO=0.1)
     esperar(lambda: aberta[1].read_text().strip(), *aberta, "avisar no log")
     time.sleep(0.5)
 
@@ -212,7 +213,9 @@ def test_contrato_na_primeira_ligada_o_flask_sempre_sobe_e_a_rotina_segue_viva(
         banco, porta = pasta / "terminal.sqlite3", porta_livre()
         ambiente = {"TERMINAL_BANCO": str(banco), "TERMINAL_PORTA": str(porta)}
         # Tenta sem parar, para cair bem na hora em que o Flask cria o banco.
-        aberta = rotina(ambiente, INTERVALO=0.002, ESPERA_DO_REGISTRO=0.002)
+        aberta = rotina(
+            ambiente, INTERVALO=0.002, INTERVALO_SEM_DATA=0.002, ESPERA_DO_REGISTRO=0.002
+        )
         flask = abrir_processo("-m", "refeitorio_terminal", **ambiente)
         pares.append((banco, porta, aberta, flask))
 

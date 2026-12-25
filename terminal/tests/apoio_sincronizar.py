@@ -534,6 +534,8 @@ def configuracao(caminho, fotos, servidor):
         "TERMINAL_FOTOS": str(fotos),
         "TERMINAL_SERVIDOR_URL": servidor.url,
         "TERMINAL_TOKEN": TOKEN,
+        # O `sudo` é o substituto da fixture `sudo`, achado pelo PATH.
+        "TERMINAL_AJUSTAR_RELOGIO": "sudo -n /usr/local/sbin/ajustar-relogio",
     }
 
 

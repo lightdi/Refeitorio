@@ -140,6 +140,7 @@ class Rede:
     def normalizar(self):
         self.cortada = False
         self.recusadas = 0
+        self.atraso = 0  # segundos, em cada resposta
         self.ao_enviar = self.ao_responder = None
 
     def cortar(self):
@@ -195,6 +196,7 @@ class Rede:
                 acao, self.ao_responder = self.ao_responder, None
                 acao()
                 return
+            time.sleep(self.atraso)
             terminal.sendall(parte)
 
     def _fechar(self, soquete):

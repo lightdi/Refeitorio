@@ -37,6 +37,8 @@ def test_ca01_registros_feitos_sem_rede_chegam_uma_vez_cada(cena):
 def test_ca02_registrado_sobrevive_a_processos_encerrados_a_forca(cena):
     sorteio = random.Random(SEMENTE)
     terminal = cena.sede
+    # Rede lenta, para as quedas pegarem também envios no meio.
+    terminal.rede.atraso = 0.5
     alunos = cena.novos_alunos(300)
     viram_registrado = []
     acabou = threading.Event()

@@ -6,6 +6,7 @@ para cada critério falhar por si. Todos os alunos daqui são inventados.
 
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -180,10 +181,12 @@ def caminho(tmp_path):
 
 
 @pytest.fixture
-def gerar():
+def gerar(tmp_path):
     from refeitorio_terminal import ficticios
 
-    return lambda caminho, hoje=QUARTA: ficticios.gerar(str(caminho), hoje)
+    # Spec 027: as fotos vão para a pasta recebida.
+    fotos = str(tmp_path / "fotos")
+    return lambda caminho, hoje=QUARTA: ficticios.gerar(str(caminho), hoje, fotos)
 
 
 @pytest.fixture
@@ -200,6 +203,7 @@ def rodar_comando(tmp_path):
                 **os.environ,
                 "PYTHONPATH": str(PASTA_TERMINAL),
                 "TERMINAL_BANCO": str(caminho),
+                "TERMINAL_FOTOS": str(tmp_path / "fotos"),
             },
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -208,7 +212,7 @@ def rodar_comando(tmp_path):
         )
         # Módulo ausente também sai com erro: sem isto, a recusa passaria à toa.
         assert "No module named" not in resultado.stderr, resultado.stderr
-        assert list(pasta.iterdir()) == [], "o comando ignorou TERMINAL_BANCO"
+        assert list(pasta.iterdir()) == [], "o comando ignorou o ambiente"
         return resultado
 
     return rodar
@@ -525,18 +529,18 @@ def test_contrato_gerar_funciona_sem_banco_preparado(tmp_path):
 
     caminho = tmp_path / "novo.sqlite3"
 
-    ficticios.gerar(caminho, date(2026, 3, 4))
+    ficticios.gerar(caminho, date(2026, 3, 4), tmp_path / "fotos")
 
     with closing(sqlite3.connect(caminho)) as conexao:
         assert conexao.execute("SELECT count(*) FROM aluno").fetchone() == (595,)
 
 
-def test_contrato_itens_em_json_e_foto_do_prototipo(tmp_path):
+def test_contrato_itens_em_json_e_foto_no_formato_do_025(tmp_path):
     from refeitorio_terminal import ficticios
 
     caminho = tmp_path / "novo.sqlite3"
 
-    ficticios.gerar(caminho, date(2026, 3, 4))
+    ficticios.gerar(caminho, date(2026, 3, 4), tmp_path / "fotos")
 
     with closing(sqlite3.connect(caminho)) as conexao:
         linhas = conexao.execute(
@@ -545,9 +549,9 @@ def test_contrato_itens_em_json_e_foto_do_prototipo(tmp_path):
     assert all(
         isinstance(item, str) for itens, _ in linhas for item in json.loads(itens)
     )
-    assert [foto for _, foto in linhas] == [
-        f"{dia}.jpg" for dia in ("segunda", "terca", "quarta", "quinta", "sexta")
-    ]
+    # Spec 027: as fotos passam pela mesma rota das que vêm do servidor.
+    assert len(linhas) == 5
+    assert all(re.fullmatch(r"[0-9a-f]{64}\.jpg", foto) for _, foto in linhas)
 
 
 def test_contrato_gerar_de_novo_mantem_o_id_das_turmas(tmp_path):
@@ -561,8 +565,8 @@ def test_contrato_gerar_de_novo_mantem_o_id_das_turmas(tmp_path):
                 "SELECT id, curso_id, nome FROM turma ORDER BY id"
             ).fetchall()
 
-    ficticios.gerar(caminho, date(2026, 3, 4))
+    ficticios.gerar(caminho, date(2026, 3, 4), tmp_path / "fotos")
     antes = turmas()
-    ficticios.gerar(caminho, date(2026, 3, 11))
+    ficticios.gerar(caminho, date(2026, 3, 11), tmp_path / "fotos")
 
     assert turmas() == antes

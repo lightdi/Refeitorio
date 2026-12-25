@@ -10,7 +10,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from refeicoes.services import receber_registros, terminal_do_token
+from refeicoes.services import TokenNaoVale, receber_registros, terminal_do_token
 
 logger = logging.getLogger(__name__)
 
@@ -41,12 +41,14 @@ def rota(metodo):
             try:
                 terminal = terminal_do_token(_token(request))
                 if terminal is None:
-                    return _erro(401, "token ausente ou invalido")
+                    raise TokenNaoVale
                 if request.method != metodo:
                     resposta = _erro(405, "metodo nao permitido")
                     resposta["Allow"] = metodo
                     return resposta
                 return JsonResponse(funcao(request, terminal))
+            except TokenNaoVale:
+                return _erro(401, "token ausente ou invalido")
             except ErroDaApi as erro:
                 return _erro(erro.status, str(erro))
             except Exception as erro:  # noqa: BLE001

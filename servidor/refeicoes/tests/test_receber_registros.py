@@ -906,6 +906,58 @@ def test_ca05_guardado_que_volta_invalido_continua_nos_incertos(
     assert tudo()[:2] == antes
 
 
+# Registro já recebido que volta incerto
+
+
+@pytest.mark.parametrize("vai_comer", [True, False], ids=["almocar", "desfazer"])
+def test_ca06_recebido_que_volta_incerto_com_a_mesma_hora_nada_muda(
+    terminal, aluno, vai_comer
+):
+    usado = gravado(aluno, terminal)
+    antes = tudo()[:2]
+    enviado = registro(aluno, id=str(usado.pk), data_incerta=True, vai_comer=vai_comer)
+
+    conferir(enviar(enviado), aceitos=[enviado])
+
+    assert tudo()[:2] == antes
+
+
+@pytest.mark.parametrize("diferenca", [-MINUTO, MINUTO], ids=["hora-menor", "hora-maior"])
+def test_ca06_recebido_que_volta_incerto_com_outra_hora_cria_um_incerto(
+    terminal, aluno, diferenca
+):
+    usado = gravado(aluno, terminal)
+    antes = linhas()
+    enviado = registro(
+        aluno, MEIO_DIA + diferenca, id=str(usado.pk), data_incerta=True, vai_comer=False
+    )
+
+    for _ in range(2):  # o reenvio não cria outro
+        conferir(enviar(enviado), aceitos=[enviado])
+
+        assert linhas() == antes
+        lido = RegistroIncerto.objects.get()
+        assert (lido.pk, lido.aluno, lido.data) == (usado.pk, aluno, DIA)
+        assert (lido.registrado_em, lido.vai_comer) == (MEIO_DIA + diferenca, False)
+        assert (lido.resolvido_em, lido.resultado) == (None, "")
+
+
+@pytest.mark.parametrize("dias", [-1, 1], ids=["dia-anterior", "dia-seguinte"])
+def test_ca05_recebido_e_tambem_incerto_que_chega_certo_em_outro_dia(
+    terminal, aluno, bia, dias
+):
+    usado = gravado(aluno, terminal)
+    gravado(aluno, terminal, MEIO_DIA + MINUTO, modelo=RegistroIncerto, id=usado.pk)
+    antes = tudo()[:2]
+    ruim = registro(aluno, MEIO_DIA + timedelta(days=dias), id=str(usado.pk), vai_comer=False)
+    bom = registro(bia)
+
+    conferir(enviar(ruim, bom), aceitos=[bom], recusados={ruim["id"]: ID_JA_USADO})
+
+    Registro.objects.filter(pk=bom["id"]).delete()
+    assert tudo()[:2] == antes
+
+
 # Aluno e turma que mudaram
 
 

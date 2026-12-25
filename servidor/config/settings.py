@@ -101,4 +101,7 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# Fotos do cardápio. Sem MEDIA_URL: quem entrega é uma view, só para quem está logado.
+MEDIA_ROOT = os.environ.get("PASTA_FOTOS") or BASE_DIR / "media"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

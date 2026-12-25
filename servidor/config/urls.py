@@ -11,5 +11,6 @@ urlpatterns = [
     re_path(r"^api/", api.nao_encontrado),
     path("", include("contas.urls")),
     path("", include("cadastros.urls")),
+    path("", include("cardapios.urls")),
     path("", include("refeicoes.urls")),
 ]

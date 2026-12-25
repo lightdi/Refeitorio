@@ -101,6 +101,10 @@ def revogar_token(terminal):
 # Recebimento dos registros
 
 
+class TokenNaoVale(Exception):
+    """Ausente, errado, revogado, trocado ou de terminal inativo."""
+
+
 class RegistroRecusado(Exception):
     """O texto é o motivo devolvido ao terminal."""
 
@@ -110,6 +114,9 @@ def receber_registros(terminal, enviados):
 
     `enviados` é a lista de dicionários do JSON, ainda sem conferir. Aceito quer dizer
     que está no banco, ou que perdeu para um mais recente que está.
+
+    `terminal` é o que `terminal_do_token` devolveu. Se o token dele deixou de valer
+    desde então, levanta `TokenNaoVale` e não grava nada.
     """
     for tentativa in range(1, TENTATIVAS + 1):
         try:
@@ -124,7 +131,10 @@ def receber_registros(terminal, enviados):
 
 def _receber(terminal, enviados):
     # Com a linha travada, os envios do mesmo terminal entram um de cada vez.
-    terminal = travar(terminal)
+    travado = travar(terminal)
+    if not travado.ativo or travado.resumo_do_token != terminal.resumo_do_token:
+        raise TokenNaoVale
+    terminal = travado
     agora = timezone.now()
     aceitos, recusados = [], []
 

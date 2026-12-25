@@ -18,6 +18,8 @@ O superusuário cadastra os terminais e gera o token de cada um. Sem ele, nenhum
 - Com token existente, gerar outro e revogar pedem confirmação na tela, sem JavaScript: o primeiro clique só mostra o aviso, com o nome do terminal, de que ele fica sem sincronizar até receber o token novo no `.env`; o segundo envia. Gerar o primeiro token não pede confirmação.
 - Inativar não apaga o token, mas ele deixa de valer até reativar. Terminal inativo não gera token: a tela diz para ativar antes. Terminal não é apagado.
 - Terminal novo só escolhe refeitório ativo; na edição, o atual continua na lista mesmo inativo.
+- A regra do refeitório ativo vale no serviço, que confere de novo na hora de gravar, e não só no formulário.
+- `cadastros.services.limpar_nome` passa a juntar os acentos (NFC): "Fila Área" digitado de dois jeitos é o mesmo nome em todos os cadastros. Ainda não há dado real gravado.
 - A lista mostra refeitório, situação, última sincronização e recusados. Terminal ativo e com token, sem sincronizar há mais de 24 horas ou que nunca sincronizou, aparece como "Sem contato".
 
 ## Critérios de aceite

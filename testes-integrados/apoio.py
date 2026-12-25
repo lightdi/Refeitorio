@@ -85,8 +85,8 @@ class Servidor:
         assert fim.returncode == 0, f"compose {argumentos[0]}: {fim.stderr[-3000:]}"
         return fim.stdout
 
-    def subir(self):
-        self.compose("up", "-d", "--build", "--wait", "--wait-timeout", "120", prazo=600)
+    def subir(self, *opcoes):
+        self.compose("up", "-d", *opcoes, "--wait", "--wait-timeout", "120", prazo=600)
         esperar(lambda: responde(f"http://127.0.0.1:{self.porta}/saude/"), "servidor no ar")
 
     def apagar(self):
@@ -99,6 +99,14 @@ class Servidor:
 
     def matar_web(self):
         self.compose("kill", "-s", "KILL", "web")
+
+    def soltar_banco(self):
+        self.compose("unpause", "banco")
+        # Parado, ele pode ter falhado na verificação de saúde, e o `web` depende dela.
+        esperar(
+            lambda: self.compose("ps", "banco", "--format", "{{.Health}}").strip() == "healthy",
+            "banco saudável",
+        )
 
     def registros(self, matriculas):
         """(matrícula, refeitório) de cada linha gravada, com as repetidas, em ordem."""

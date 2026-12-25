@@ -122,7 +122,7 @@ def test_ca05_servidor_reiniciado_durante_o_envio(cena):
         time.sleep(1)  # o pedido entra no servidor
         servidor.matar_web()
     finally:
-        servidor.compose("unpause", "banco")
+        servidor.soltar_banco()
     assert servidor.registros(antes) == []
     servidor.subir()
     esperar_no_servidor(cena, terminal.esperados(antes))

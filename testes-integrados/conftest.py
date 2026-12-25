@@ -25,7 +25,7 @@ def montagem(tmp_path_factory):
     terminais = []
     try:
         servidor.apagar()  # sobra de um roteiro morto à força
-        servidor.subir()
+        servidor.subir("--build")
         dados = servidor.preparar()
         for nome, token in dados["tokens"].items():
             terminais.append(

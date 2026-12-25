@@ -36,6 +36,9 @@ COLUNAS = {
         "vai_comer",
         "registrado_em",
         "enviado",
+        # Spec 024.
+        "boot_id",
+        "segundos_ligado",
     },
 }
 

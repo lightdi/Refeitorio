@@ -77,8 +77,9 @@ def _alunos_ficticios(numero_turma, turma):
 
 
 def limpar_nome(texto):
-    """Tira os espaços das pontas e junta os repetidos no meio."""
-    return " ".join(texto.split())
+    """Tira os espaços das pontas, junta os repetidos no meio e cada acento à sua letra."""
+    # NFC, e não NFKC, que trocaria "1º" por "1o".
+    return " ".join(unicodedata.normalize("NFC", texto).split())
 
 
 def cursos_com_turmas():

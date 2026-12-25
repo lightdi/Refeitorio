@@ -23,6 +23,7 @@ let situacao = null; // resposta de /api/relogio
 let lidaEm = 0; // performance.now() de quando ela chegou
 let escolha = null; // {dia, mes, ano, hora, minuto}, com mes de 1 a 12
 let ocupado = false;
+let recusado = null; // {endereco, corpo} do pedido que espera a segunda confirmação
 let proximaLeitura = null;
 let toquesValemDesde = 0;
 
@@ -40,6 +41,9 @@ const escreverDia = (data) => `${DIAS[data.getUTCDay()]}, `
 
 const escreverHora = (data) =>
   `${doisDigitos(data.getUTCHours())}:${doisDigitos(data.getUTCMinutes())}`;
+
+const escreverCompleta = (data) =>
+  `${escreverDia(data)} de ${data.getUTCFullYear()}, ${escreverHora(data)}`;
 
 const escreverCurta = (data) => `${doisDigitos(data.getUTCDate())}/`
   + `${doisDigitos(data.getUTCMonth() + 1)}/${data.getUTCFullYear()}`;
@@ -156,7 +160,8 @@ async function enviar(endereco, corpo) {
   } catch (erro) {
     ocupar(false);
     if (erro.corpo && erro.corpo.precisa_confirmar) {
-      abrirVolta(erro.corpo.ate);
+      recusado = { endereco, corpo };
+      abrirVolta(erro.corpo);
       return;
     }
     mostrarErro(mensagemDe(erro));
@@ -193,13 +198,8 @@ function abrirAjuste() {
 const dataEscolhida = () => new Date(Date.UTC(
   escolha.ano, escolha.mes - 1, escolha.dia, escolha.hora, escolha.minuto));
 
-const escreverEscolha = () => {
-  const data = dataEscolhida();
-  return `${escreverDia(data)} de ${escolha.ano}, ${escreverHora(data)}`;
-};
-
 function mostrarEscolha() {
-  el("escolhida").textContent = escreverEscolha();
+  el("escolhida").textContent = escreverCompleta(dataEscolhida());
   for (const { chave, valor, escrever } of CAMPOS) {
     valor.textContent = escrever ? escrever(escolha[chave]) : escolha[chave];
   }
@@ -253,23 +253,32 @@ function criarCampos() {
   }
 }
 
-function salvar(confirmarVolta) {
+function salvar() {
   const nova = `${escolha.ano}-${doisDigitos(escolha.mes)}-${doisDigitos(escolha.dia)}`
     + `T${doisDigitos(escolha.hora)}:${doisDigitos(escolha.minuto)}`;
-  enviar("/api/relogio/ajustar",
-    confirmarVolta ? { nova, confirmar_volta: true } : { nova });
+  enviar("/api/relogio/ajustar", { nova });
 }
 
-// Voltar a data
+// Segunda confirmação: ao voltar a data ou depois de uma parada longa
 
-function abrirVolta(ate) {
+const CONFIRMACOES = {
+  volta: { campo: "confirmar_volta", aviso: "já foi usado até" },
+  parada_longa: { campo: "confirmar_parada", aviso: "não é usado desde" },
+};
+
+const ajustando = () => !el("ajustar").hidden;
+
+function abrirVolta({ motivo, ate }) {
+  const { campo, aviso } = CONFIRMACOES[motivo];
+  recusado.corpo = { ...recusado.corpo, [campo]: true };
   const limite = lerData(ate);
-  const mesmoDia = escreverCurta(limite) === escreverCurta(dataEscolhida());
+  const data = ajustando() ? dataEscolhida() : agora();
+  const mesmoDia = escreverCurta(limite) === escreverCurta(data);
   // No mesmo dia, só a hora explica o aviso.
   const quando = escreverCurta(limite) + (mesmoDia ? `, às ${escreverHora(limite)}` : "");
-  el("data-volta").textContent = escreverEscolha();
+  el("data-volta").textContent = escreverCompleta(data);
   el("aviso-volta").textContent =
-    `Este terminal já foi usado até ${quando}. A data de hoje está certa mesmo?`;
+    `Este terminal ${aviso} ${quando}. A data de hoje está certa mesmo?`;
   el("volta").hidden = false;
   ignorarToqueDuplo();
 }
@@ -294,11 +303,15 @@ document.addEventListener("dragstart", (evento) => evento.preventDefault());
 el("esta-certo").addEventListener("click", () => enviar("/api/relogio/confirmar", {}));
 el("abrir-ajuste").addEventListener("click", abrirAjuste);
 el("voltar").addEventListener("click", () => mostrar("conferir"));
-el("salvar").addEventListener("click", () => salvar(false));
-el("corrigir").addEventListener("click", fecharVolta);
+el("salvar").addEventListener("click", salvar);
+el("corrigir").addEventListener("click", () => {
+  fecharVolta();
+  // Quem veio do "Está certo" ainda não abriu o ajuste.
+  if (!ajustando()) abrirAjuste();
+});
 el("confirmar-volta").addEventListener("click", () => {
   fecharVolta();
-  salvar(true);
+  enviar(recusado.endereco, recusado.corpo);
 });
 
 criarCampos();

@@ -2,7 +2,6 @@ import hashlib
 import logging
 import os
 import tempfile
-import unicodedata
 from pathlib import Path
 
 from django.conf import settings
@@ -24,12 +23,7 @@ def salvar_item(objeto=None, *, nome, principal, ativo):
     item = travar(objeto) if objeto else Item()
     item.principal = principal
     item.ativo = ativo
-    return gravar(item, _compor_acentos(nome), "Já existe um item com esse nome.")
-
-
-def _compor_acentos(texto):
-    """O Mac pode mandar o acento separado da letra, e "Pão" viraria outro item."""
-    return unicodedata.normalize("NFC", texto)
+    return gravar(item, nome, "Já existe um item com esse nome.")
 
 
 # Fotos
@@ -68,7 +62,7 @@ def alterar_foto(foto, *, descricao, ativo):
 
 
 def _validar_descricao(texto):
-    descricao = limpar_nome(_compor_acentos(texto))
+    descricao = limpar_nome(texto)
     if not descricao:
         raise RegraDeCadastro("Informe a descrição.")
     limite = Foto._meta.get_field("descricao").max_length

@@ -26,7 +26,7 @@ from django.contrib.auth.models import Group
 from django.db import connection, transaction
 from django.test import Client
 from django.utils.html import strip_tags
-from PIL import Image, PngImagePlugin
+from PIL import Image, ImageCms, PngImagePlugin
 
 from cardapios.models import Foto
 
@@ -394,6 +394,40 @@ def test_contrato_transparencia_vira_fundo_branco(cardapio, pasta, modo):
     assert not parecida(imagem.getpixel((52, 20)), BRANCO, folga=60)
 
 
+def perfil_com_vermelho_e_verde_trocados():
+    """O sRGB com as duas cores trocadas: o vermelho dele é o verde de verdade."""
+    perfil = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    assert perfil.count(b"rXYZ") == perfil.count(b"gXYZ") == 1
+    return perfil.replace(b"rXYZ", b"----").replace(b"gXYZ", b"rXYZ").replace(b"----", b"gXYZ")
+
+
+@pytest.mark.parametrize(
+    ("formato", "modo"),
+    [("JPEG", "RGB"), ("PNG", "RGB"), ("PNG", "P"), ("PNG", "RGBA"), ("WEBP", "RGB"), ("WEBP", "RGBA")],
+)
+def test_contrato_cores_sao_convertidas_para_srgb_antes_de_tirar_o_perfil(
+    cardapio, pasta, formato, modo
+):
+    imagem = lisa(VERMELHO)
+    if modo == "RGBA":
+        imagem.putalpha(255)
+        imagem.paste((0, 0, 0, 0), (0, 0, 30, 40))
+    # Paleta da própria imagem: a padrão trocaria o vermelho pelo tom mais próximo dela.
+    imagem = imagem.quantize(4) if modo == "P" else imagem.convert(modo)
+    opcoes = {"JPEG": {"quality": 95}, "PNG": {}, "WEBP": {"lossless": True}}[formato]
+    conteudo = em_bytes(
+        imagem, formato, icc_profile=perfil_com_vermelho_e_verde_trocados(), **opcoes
+    )
+    assert Image.open(io.BytesIO(conteudo)).info["icc_profile"]
+
+    gravado = enviar_e_abrir(cardapio, pasta, conteudo)
+
+    assert parecida(gravado.getpixel((52, 20)), (20, 220, 20))
+    if modo == "RGBA":
+        assert parecida(gravado.getpixel((8, 20)), BRANCO)
+    confere_sem_metadados(pasta)
+
+
 @pytest.mark.parametrize("formato", ["PNG", "WEBP"])
 def test_contrato_de_imagem_animada_vale_o_primeiro_quadro(cardapio, pasta, formato):
     quadros = {"save_all": True, "append_images": [lisa(AZUL), lisa(VERDE)], "duration": 50}
@@ -524,6 +558,22 @@ def test_ca02_imagem_estranha_nao_da_erro_500_nem_gasta_memoria(cardapio, pasta,
         confere_recusa(resposta, pasta)
 
 
+@pytest.mark.parametrize("sinal", ["KILL", "XCPU"], ids=["memoria", "tempo"])
+def test_ca02_leitura_morta_pelo_sistema_diz_que_a_foto_e_pesada_demais(
+    cardapio, pasta, monkeypatch, tmp_path, sinal
+):
+    """No lugar do Python que lê a foto, um programa que morre pelo mesmo sinal."""
+    leitor = tmp_path / "leitor-que-morre"
+    leitor.write_text(f"#!/bin/sh\nulimit -c 0\nkill -{sinal} $$\n")
+    leitor.chmod(0o755)
+    monkeypatch.setattr(sys, "executable", str(leitor))
+
+    mensagem = confere_recusa(enviar(cardapio, em_bytes(lisa())), pasta).lower()
+
+    assert "pesada demais" in mensagem
+    assert "corrompid" not in mensagem
+
+
 @pytest.mark.parametrize(
     "descricao", ["", "   ", "x" * 201, "Prato\0"], ids=["vazia", "espacos", "longa", "nulo"]
 )
@@ -592,6 +642,21 @@ def test_contrato_mesma_imagem_reativa_a_inativa_sem_mudar_a_descricao(cardapio,
 
     assert re.search(r"\bjá\b", avisos(cardapio.get(LISTA)))
     assert Foto.objects.values().get() == {**antes, "ativo": True}
+
+
+@pytest.mark.parametrize("ativo", [True, False], ids=["ativa", "inativa"])
+def test_contrato_foto_repetida_com_o_arquivo_perdido_e_gravada_de_novo(
+    cardapio, pasta, ativo
+):
+    conteudo = em_bytes(lisa())
+    enviar_e_abrir(cardapio, pasta, conteudo, descricao="Primeira descrição")
+    antes = Foto.objects.values().get()
+    Foto.objects.update(ativo=ativo)
+    (pasta / antes["arquivo"]).unlink()
+
+    enviar_e_abrir(cardapio, pasta, conteudo, descricao="Outra descrição")
+
+    assert Foto.objects.values().get() == antes
 
 
 def test_contrato_imagens_diferentes_sao_fotos_diferentes(cardapio, pasta):

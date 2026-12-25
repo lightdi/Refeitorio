@@ -27,6 +27,7 @@ O servidor recebe os almoços de cada terminal, sem duplicar nem perder. Atende 
   - ainda sem solução e chega certo, com outra data ou hora, maior ou menor: vai para `Registro` e sai de `RegistroIncerto`, na mesma transação. A hora corrigida costuma ser menor que a errada;
   - ainda sem solução e chega incerto: atualiza o guardado se for mais novo; senão, aceito e nada muda;
   - já resolvido e chega certo com outra data ou hora, ou chega incerto mais novo: recusado, com o motivo `registro incerto ja resolvido`. Incerto mais antigo é aceito e nada muda.
+- **`id` que já está em `Registro` e volta incerto, com a mesma chave:** com a mesma hora, é aceito e nada muda. Com outra, vai para `RegistroIncerto`, e o 028 decide.
 - `id` ausente ou que não é UUID recusa só aquele registro. Endereços sem barra no fim. `Content-Type` errado dá 415.
 - **Motivos:** `matricula desconhecida`, `turma desconhecida`, `valor invalido`, `data diferente do dia do registro`, `id ja usado`, `registro incerto ja resolvido`.
 - Nenhum nome, matrícula ou token vai para log em produção (`DEPURAR=0`).

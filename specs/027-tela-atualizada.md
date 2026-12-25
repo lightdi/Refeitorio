@@ -20,6 +20,10 @@ A tela do aluno mostra os dados novos sem ninguém reabrir, e as fotos vindas do
 - Recarregar não muda a turma que o aluno está vendo nem pula a lista. Se a turma sumiu, vai para a primeira turma do mesmo curso ou, sem o curso, para a primeira de todas.
 - `GET /fotos/<nome>` aceita só nomes no formato do 025, e responde com `nosniff` e cache longo, porque o nome muda com o conteúdo. As fotos fictícias do desenvolvimento passam pelo mesmo caminho, e `static/pratos/` deixa de ser usada, se nada mais precisar dela.
 - "Aguardando os dados do servidor" some sozinho quando os alunos chegam.
+- **Foto que falhou:** os dados chegam antes das fotos. Por isso, enquanto a foto do dia não abrir, a tela tenta de novo a cada conferência, sem esconder os itens nem piscar.
+- **Banco falhando:** a tela responde sem `X-Dados`, e quem recebe assim não recarrega nada. O 404 de foto não vai para o cache.
+- **Curso que ficou sem turma:** vai para a primeira turma de todas.
+- **Painel de curso ou turma aberto:** a recarga pode fechá-lo. Os dados mudam poucas vezes por dia, e um painel esquecido aberto não pode impedir a atualização.
 
 ## Critérios de aceite
 
@@ -32,7 +36,7 @@ A tela do aluno mostra os dados novos sem ninguém reabrir, e as fotos vindas do
 ## Arquivos
 
 - Criar: testes
-- Alterar: `terminal/refeitorio_terminal/rotas.py`, `static/tela.js`, `templates/tela.html`
+- Alterar: `terminal/refeitorio_terminal/rotas.py`, `services.py`, `ficticios.py`, `static/tela.js`, `static/LEIA-ME.md`, `templates/tela.html`
 
 ## Fora deste spec
 

@@ -9,6 +9,7 @@ import io
 import json
 import logging
 import os
+import signal
 import subprocess
 import sys
 import traceback
@@ -42,6 +43,9 @@ MENSAGENS = {
     "tempo esgotado": CONTEUDO_GRANDE,
     "resposta grande demais": CONTEUDO_GRANDE,
     MemoryError.__name__: CONTEUDO_GRANDE,
+    # O sistema matou a leitura, por falta de memória ou por tempo.
+    f"processo encerrado pelo sinal {signal.SIGKILL:d}": CONTEUDO_GRANDE,
+    f"processo encerrado pelo sinal {signal.SIGXCPU:d}": CONTEUDO_GRANDE,
 }
 
 logger = logging.getLogger(__name__)

@@ -525,9 +525,7 @@ def test_ca02_mesmo_aluno_repetido_no_grupo_vale_o_mais_recente(
 
     aviso = resolver(cliente, o_grupo(cliente))
 
-    if vai_comer:
-        # Três dos incertos do repetido saem, e contam o dele e o do outro aluno.
-        assert 3 in contagens(aviso)
+    assert 3 in contagens(aviso)
     lido = Registro.objects.get(aluno=repetido)
     assert (lido.pk, lido.vai_comer) == (guardados[9].pk, vai_comer)
     assert lido.registrado_em == no_dia(CERTO, ERRADO + MINUTO * 9)
@@ -555,6 +553,52 @@ def test_ca02_id_que_ja_existe_em_registro_vira_repetido(
     assert resultados() == {
         g.pk: "aceito" if n else "repetido" for n, g in enumerate(guardados)
     }
+
+
+@pytest.mark.parametrize("dia_livre", [True, False], ids=["dia-livre", "dia-ocupado"])
+def test_ca02_repetido_no_grupo_com_o_mais_recente_ja_em_registro(
+    cliente, terminal, aluno, dia_livre
+):
+    """O que já está em `Registro` sai primeiro. Vale o mais recente dos que sobram."""
+    antigo, meio, recente = (
+        incerto(aluno, terminal, ERRADO + MINUTO * n, id=uuid.UUID(int=numero))
+        for n, numero in enumerate((2, 1, 3))
+    )
+    dia = CERTO - UM_DIA if dia_livre else CERTO
+    gravado(aluno, terminal, no_dia(dia, ERRADO), id=recente.pk)
+    antes = linhas()
+
+    aviso = resolver(cliente, o_grupo(cliente))
+
+    assert (2 if dia_livre else 3) in contagens(aviso)
+    assert resultados() == {
+        antigo.pk: "repetido",
+        meio.pk: "aceito" if dia_livre else "repetido",
+        recente.pk: "repetido",
+    }
+    lidos = linhas()
+    assert antes[0] in lidos
+    assert len(lidos) == (2 if dia_livre else 1)
+    if dia_livre:
+        lido = Registro.objects.get(pk=meio.pk)
+        assert lido.registrado_em == no_dia(CERTO, ERRADO + MINUTO)
+
+
+def test_contrato_mensagem_conta_almocos_cancelamentos_e_repetidos_a_parte(
+    cliente, terminal, turma
+):
+    alunos = alunos_ficticios(turma, 45)
+    guardar_grupo(alunos[:26], terminal)  # 3 deles repetidos
+    guardar_grupo(alunos[26:], terminal, vai_comer=False)  # 2 deles repetidos
+    for repetido in alunos[23:28]:
+        gravado(repetido, terminal, no_dia(CERTO, ERRADO))
+
+    aviso = resolver(cliente, o_grupo(cliente))
+
+    assert {23, 17, 5} <= contagens(aviso)
+    assert not {26, 19} & contagens(aviso), "os repetidos foram contados duas vezes"
+    assert "17 cancelamento" in aviso
+    assert "repetido" in aviso
 
 
 def test_ca02_grupo_so_de_repetidos(cliente, terminal, turma):
@@ -782,6 +826,102 @@ def test_contrato_dia_aceito(cliente, terminal, aluno, dia):
 
     lido = Registro.objects.get()
     assert (lido.data, lido.registrado_em) == (dia, no_dia(dia, ERRADO))
+
+
+# Hoje, com hora que ainda não chegou
+
+
+def hoje_as(hora, minuto, segundo=0):
+    return datetime(2026, 8, 10, hora, minuto, segundo, tzinfo=FORTALEZA)
+
+
+@pytest.fixture
+def grupo_adiantado(terminal, turma):
+    """Agora são 22h30: duas horas já chegaram. A última, de um cancelamento, decide."""
+    alunos = alunos_ficticios(turma, 4)
+
+    def guardar(ultima):
+        for aluno, hora in zip(alunos, (time(11, 30), time(22, 30), time(22, 40)), strict=False):
+            incerto(aluno, terminal, datetime.combine(ERRADO.date(), hora, FORTALEZA))
+        em = datetime.combine(ERRADO.date(), ultima, FORTALEZA)
+        incerto(alunos[3], terminal, em, vai_comer=False)
+
+    return guardar
+
+
+def confere_recusa_de_hoje(resposta, *horas):
+    assert resposta.status_code == 200
+    formularios = LeitorDosFormularios(resposta).achados
+    assert not any("confirmar" in f.botoes for f in formularios)
+    assert not deu_certo(resposta)
+    escrito = texto(resposta).replace("h", ":")
+    assert any(hora in escrito for hora in horas), "não diz a partir de que hora pode"
+
+
+@pytest.mark.parametrize(
+    ("ultima", "horas", "ainda_nao", "ja_pode"),
+    [
+        (time(22, 45), ["22:45"], hoje_as(22, 44, 59), hoje_as(22, 45)),
+        # Com segundos, 22:45 seria cedo demais.
+        (time(22, 45, 30), ["22:46", "22:45:30"], hoje_as(22, 45, 29), hoje_as(22, 46)),
+    ],
+    ids=["minuto-exato", "com-segundos"],
+)
+def test_contrato_hoje_com_hora_que_nao_chegou_recusa_o_grupo_nos_dois_passos(
+    cliente, grupo_adiantado, relogio, ultima, horas, ainda_nao, ja_pode
+):
+    grupo_adiantado(ultima)
+    grupo = o_grupo(cliente)
+    antes = tudo()
+    for agora in (AGORA, ainda_nao):
+        relogio(agora)
+        resposta = mandar(cliente, grupo, "informar", dia=HOJE.isoformat())
+        confere_recusa_de_hoje(resposta, *horas)
+        assert tudo() == antes
+
+    relogio(ja_pode)
+    segundo = pedir(cliente, grupo, HOJE)
+    # O relógio do servidor foi acertado para trás entre os dois passos.
+    relogio(ainda_nao)
+    resposta = confirmar(cliente, segundo)
+    confere_recusa_de_hoje(resposta, *horas)
+    confere_aviso(resposta)
+    assert tudo() == antes
+
+    relogio(ja_pode)
+    resolver(cliente, o_grupo(cliente), HOJE)
+    assert Registro.objects.filter(data=HOJE).count() == 4
+    assert set(resultados().values()) == {"aceito"}
+
+
+def test_contrato_hora_do_ultimo_minuto_so_passa_no_dia_seguinte(
+    cliente, grupo_adiantado, relogio
+):
+    grupo_adiantado(time(23, 59, 30))
+    grupo = o_grupo(cliente)
+    antes = tudo()
+
+    resposta = mandar(cliente, grupo, "informar", dia=HOJE.isoformat())
+
+    assert resposta.status_code == 200
+    formularios = LeitorDosFormularios(resposta).achados
+    assert not any("confirmar" in f.botoes for f in formularios)
+    assert tudo() == antes
+    relogio(hoje_as(0, 0) + UM_DIA)
+    resolver(cliente, o_grupo(cliente), HOJE)
+    assert Registro.objects.filter(data=HOJE).count() == 4
+
+
+@pytest.mark.parametrize("dia", [HOJE - UM_DIA, None], ids=["ontem", "descartar"])
+def test_contrato_hora_que_nao_chegou_so_impede_o_dia_de_hoje(
+    cliente, grupo_adiantado, dia
+):
+    grupo_adiantado(time(22, 45))
+
+    resolver(cliente, o_grupo(cliente), dia)
+
+    assert Registro.objects.count() == (4 if dia else 0)
+    assert set(resultados().values()) == {"aceito" if dia else "descartado"}
 
 
 def test_contrato_um_ano_atras_em_29_de_fevereiro(cliente, terminal, turma, relogio):

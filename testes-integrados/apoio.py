@@ -140,7 +140,7 @@ class Rede:
     def normalizar(self):
         self.cortada = False
         self.recusadas = 0
-        self.atraso = 0  # segundos, em cada resposta
+        self.atraso = 0  # segundos, em cada pedaço, na ida e na volta
         self.ao_enviar = self.ao_responder = None
 
     def cortar(self):
@@ -188,7 +188,18 @@ class Rede:
                 acao, self.ao_enviar = self.ao_enviar, None
                 if acao:
                     acao()
+            self._atrasar(terminal)
             servidor.sendall(parte)
+
+    def _atrasar(self, terminal):
+        """Na rede lenta, o que ia a caminho se perde se o terminal cair antes."""
+        if self.atraso:
+            time.sleep(self.atraso)
+            try:
+                if not terminal.recv(1, socket.MSG_PEEK | socket.MSG_DONTWAIT):
+                    raise ConnectionResetError
+            except BlockingIOError:
+                pass  # vivo, só esperando
 
     def _levar_resposta(self, terminal, servidor, com_registros):
         while parte := servidor.recv(65536):
@@ -196,7 +207,7 @@ class Rede:
                 acao, self.ao_responder = self.ao_responder, None
                 acao()
                 return
-            time.sleep(self.atraso)
+            self._atrasar(terminal)
             terminal.sendall(parte)
 
     def _fechar(self, soquete):

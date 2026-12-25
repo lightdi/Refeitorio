@@ -1,11 +1,15 @@
 import sqlite3
 from contextlib import closing
 from datetime import datetime
+from pathlib import Path
 
-from flask import Blueprint, current_app, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Blueprint, abort, current_app, jsonify, redirect, render_template, request, send_file,
+    url_for,
+)
 from werkzeug.exceptions import HTTPException
 
-from . import banco, excecoes, rede, relogio, services
+from . import banco, excecoes, fotos, rede, relogio, services
 
 rotas = Blueprint("rotas", __name__)
 
@@ -35,6 +39,8 @@ CABECALHOS_DA_TELA = {
     "Content-Security-Policy": POLITICA_DE_CONTEUDO,
     "Cache-Control": "no-store",
 }
+# O nome da foto muda com o conteúdo: a guardada no navegador nunca fica velha.
+CACHE_DA_FOTO = 365 * 24 * 60 * 60  # segundos
 
 
 def agora():
@@ -46,10 +52,34 @@ def tela_do_aluno():
     if not _data_confirmada():
         return redirect(url_for("rotas.tela_da_data"))
     # A tela repete este pedido (HEAD) para saber se o dia virou no relógio do
-    # terminal.
+    # terminal e se chegaram dados novos.
     return render_template("tela.html"), CABECALHOS_DA_TELA | {
         "X-Hoje": agora().date().isoformat(),
-    }
+    } | _cabecalhos_dos_dados()
+
+
+def _cabecalhos_dos_dados():
+    """Sem eles, a tela sabe que o banco falhou e não recarrega nada."""
+    try:
+        versao, tem_alunos = services.situacao_dos_dados(_caminho())
+    except (sqlite3.Error, OSError):
+        return {}
+    return {"X-Dados": versao, "X-Tem-Alunos": str(tem_alunos)}
+
+
+@rotas.get("/fotos/<nome>")
+def foto(nome):
+    # Absoluto: o Flask leria o relativo a partir da pasta do pacote.
+    arquivo = Path(current_app.config["TERMINAL_FOTOS"]).absolute() / nome
+    # A rotina não cria links: um deles aqui levaria para fora da pasta.
+    if not fotos.NOME.fullmatch(nome) or arquivo.is_symlink():
+        abort(404)
+    try:
+        resposta = send_file(arquivo, mimetype="image/jpeg", max_age=CACHE_DA_FOTO)
+    except OSError:
+        abort(404)
+    resposta.headers["X-Content-Type-Options"] = "nosniff"
+    return resposta
 
 
 def _data_confirmada():
@@ -184,7 +214,8 @@ def responder_falha_no_banco(erro):
 @rotas.app_errorhandler(HTTPException)
 def responder_erro_http(erro):
     """Endereço que não existe e falha inesperada também respondem em JSON."""
-    return {"erro": "Não deu certo. Tente de novo."}, erro.code
+    # no-store: a foto que falta agora pode chegar logo.
+    return {"erro": "Não deu certo. Tente de novo."}, erro.code, {"Cache-Control": "no-store"}
 
 
 def _caminho():

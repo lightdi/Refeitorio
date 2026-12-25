@@ -36,6 +36,7 @@ Com internet, ninguém precisa confirmar a data, e os almoços feitos com a hora
 - **Log:** sem a data confirmada, a mesma falha só é anotada de novo depois de 5 minutos.
 - **Trava entre o Flask e a rotina:** só um dos dois ajusta o relógio por vez. O registro do aluno não usa essa trava.
 - **Limite conhecido:** um registro perto da meia-noite, refeito depois dela com o relógio errado, pode ser recusado. Não acontece no almoço. Rever antes de usar a janta.
+- **Limite conhecido, a decidir pelo responsável:** se o relógio voltar entre dois toques do mesmo aluno, com menos de cerca de 1 minuto entre eles e um envio no meio, o servidor pode ficar com o primeiro toque em vez do segundo. O almoço refeito se perde, ou o desfeito continua contado. O próprio ajuste pode causar isso quando a hora volta mais de 60 segundos.
 
 ## Critérios de aceite
 

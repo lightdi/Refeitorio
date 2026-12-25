@@ -6,13 +6,14 @@ const FECHAR_AVISO = 1600;
 // O banco travado pode segurar a resposta por 5 s; o prazo precisa ser maior.
 const PRAZO_DO_PEDIDO = 12000;
 const TENTAR_DE_NOVO = 5000;
-const CONFERIR_O_DIA = 30000;
+const CONFERIR = 30000;
 // O segundo toque de um toque duplo cairia no que acabou de aparecer.
 const IGNORAR_TOQUE = 350;
 
 const ALUNOS_POR_PASSO = 5;
 const LETRA_MINIMA_DO_CARDAPIO = 0.75; // rem
 
+const AGUARDANDO = "Aguardando os dados do servidor";
 const FALHA_NA_LISTA = "Não foi possível abrir a lista. Tentando de novo…";
 
 const DIAS = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira",
@@ -26,12 +27,15 @@ const trilho = el("trilho");
 const marcador = el("marcador");
 
 let hoje = null; // AAAA-MM-DD, no relógio do terminal
+let versao = null; // dos dados na tela, como o terminal a informa
+let semAlunos = false; // em nenhuma turma
 let cursos = [];
 let turmaAberta = null; // id
 let cursoEscolhido = null; // curso tocado, enquanto a turma não é escolhida
 let linhas = new Map(); // matrícula -> {aluno, linha}
 let confirmacao = null; // {aluno, vaiComer, enviando, encerrada}
 let toquesValemDesde = 0;
+let fotoDoDia = null; // nome do arquivo
 
 // Pedidos ao terminal
 
@@ -85,16 +89,47 @@ function criarCarga(carregar, aoFalhar) {
   };
 }
 
-// Dia
+// Espera a vez
 
-async function conferirDia() {
+let esperando = []; // quem quer mudar a tela e ainda não pode
+
+/** Volta quando `ocupada` não valer mais. Quem fecha uma camada chama `liberar`. */
+async function esperarEnquanto(ocupada) {
+  while (ocupada()) await new Promise((pronto) => esperando.push(pronto));
+}
+
+function liberar() {
+  const prontos = esperando;
+  esperando = [];
+  prontos.forEach((pronto) => pronto());
+}
+
+const comConfirmacaoOuAviso = () => confirmacao !== null || !el("aviso").hidden;
+/** Durante o envio e o aviso a lista pode mudar: é ela que mostra o registro. */
+const comPergunta = () => confirmacao !== null && !confirmacao.enviando;
+
+// Dia e versão dos dados
+
+/** Mostra o dia e a versão novos. Devolve se algum deles mudou. */
+async function conferir() {
   const { resposta } = await pedir("/", { method: "HEAD" });
+  await esperarEnquanto(comConfirmacaoOuAviso);
   if (resposta.redirected) {
     // A data do terminal ainda não foi confirmada.
     location.replace(resposta.url);
     return false;
   }
-  const dia = resposta.headers.get("X-Hoje");
+  const diaMudou = mostrarDia(resposta.headers.get("X-Hoje"));
+  const nova = resposta.headers.get("X-Dados");
+  // Sem a versão, o banco falhou: a próxima conferência tenta de novo.
+  if (nova === null) return diaMudou;
+  semAlunos = resposta.headers.get("X-Tem-Alunos") === "0";
+  const dadosMudaram = nova !== versao;
+  versao = nova;
+  return diaMudou || dadosMudaram;
+}
+
+function mostrarDia(dia) {
   if (!dia || dia === hoje) return false;
   hoje = dia;
   const data = new Date(dia + "T00:00:00Z");
@@ -102,26 +137,26 @@ async function conferirDia() {
   const numero = data.getUTCDate() === 1 ? "1º" : data.getUTCDate();
   el("hoje").textContent = `${nome}, ${numero} de ${MESES[data.getUTCMonth()]}`;
   el("dia").textContent = nome.replace("-feira", "");
+  // Nada do dia anterior pode ficar na tela.
+  limparLista("Carregando…");
+  mostrarCardapio(null, "");
   return true;
 }
 
-async function acompanharDia() {
+async function acompanhar() {
   try {
-    // Com um registro a caminho, o dia espera a próxima conferência.
-    if (!(confirmacao && confirmacao.enviando)) {
-      if (await conferirDia()) {
-        limparLista("Carregando…");
-        carregarTurmas();
-        carregarCardapio();
-      } else if (turmaAberta === null) {
-        carregarTurmas();
-      }
+    if (await conferir()) {
+      carregarTurmas();
+      carregarCardapio();
+    } else {
+      if (turmaAberta === null) carregarTurmas();
+      buscarFoto();
     }
   } catch (erro) {
     if (hoje === null) mostrarRecado(FALHA_NA_LISTA);
   }
   // Sem a primeira resposta, a tela ainda está vazia: tenta logo.
-  setTimeout(acompanharDia, hoje === null ? TENTAR_DE_NOVO : CONFERIR_O_DIA);
+  setTimeout(acompanhar, hoje === null ? TENTAR_DE_NOVO : CONFERIR);
 }
 
 // Curso e turma
@@ -133,15 +168,17 @@ const carregarTurmas = criarCarga(async () => {
   const [novos, escolha] = await Promise.all([
     buscar("/api/turmas"), buscar("/api/escolha"),
   ]);
+  await esperarEnquanto(comConfirmacaoOuAviso);
   return () => {
+    const cursoAntigo = cursoDaTurma(turmaAberta);
     cursos = novos;
     if (!cursoDaTurma(turmaAberta)) {
-      turmaAberta = escolha.turma_id;
+      turmaAberta = cursoAntigo ? turmaNoLugar(cursoAntigo) : escolha.turma_id;
       limparLista("Carregando…");
     }
     fecharPaineis();
     if (turmaAberta === null) {
-      limparLista("Nenhuma turma cadastrada. Fale com a equipe do refeitório.");
+      limparLista(AGUARDANDO);
     } else {
       carregarAlunos();
     }
@@ -149,6 +186,13 @@ const carregarTurmas = criarCarga(async () => {
 }, () => {
   if (!linhas.size) mostrarRecado(FALHA_NA_LISTA);
 });
+
+/** A primeira turma do mesmo curso ou, se não houver, a primeira de todas. */
+function turmaNoLugar(cursoAntigo) {
+  const comTurma = cursos.filter((curso) => curso.turmas.length);
+  const curso = comTurma.find((um) => um.id === cursoAntigo.id) || comTurma[0];
+  return curso ? curso.turmas[0].id : null;
+}
 
 function mostrarEscolha() {
   const curso = cursoEscolhido || cursoDaTurma(turmaAberta);
@@ -226,11 +270,11 @@ function escolherTurma(id) {
 
 const carregarAlunos = criarCarga(async () => {
   const alunos = await buscar(`/api/turmas/${turmaAberta}/alunos`);
+  await esperarEnquanto(comPergunta);
   return () => mostrarAlunos(alunos);
 }, (erro) => {
   if (erro.situacao === 404) {
     // A turma saiu do cadastro.
-    turmaAberta = null;
     carregarTurmas();
   } else if (!linhas.size) {
     mostrarRecado(FALHA_NA_LISTA);
@@ -291,9 +335,8 @@ function mostrarAlunos(alunos) {
     }
     seguinte = linha;
   }
-  mostrarRecado(alunos.length ? "" : "Nenhum aluno nesta turma.");
+  mostrarRecado(alunos.length ? "" : semAlunos ? AGUARDANDO : "Nenhum aluno nesta turma.");
   mostrarRolagem();
-  fecharConfirmacaoVencida();
 }
 
 // Rolagem
@@ -350,8 +393,14 @@ function soltarBarra() {
 
 const carregarCardapio = criarCarga(async () => {
   const cardapio = await buscar("/api/cardapio");
+  await esperarEnquanto(comConfirmacaoOuAviso);
   return () => mostrarCardapio(cardapio, "Cardápio não cadastrado");
-}, () => mostrarCardapio(null, "Não foi possível abrir o cardápio. Tentando de novo…"));
+}, () => {
+  // Com itens na tela, eles são do dia: ficam até a próxima tentativa.
+  if (el("pratos").hidden) {
+    mostrarCardapio(null, "Não foi possível abrir o cardápio. Tentando de novo…");
+  }
+});
 
 function mostrarCardapio(cardapio, recado) {
   const itens = cardapio ? cardapio.itens : [];
@@ -367,9 +416,20 @@ function mostrarCardapio(cardapio, recado) {
   el("sem-cardapio").hidden = itens.length > 0;
   el("sem-cardapio").textContent = recado;
   const foto = cardapio && cardapio.foto;
-  el("foto").hidden = !foto;
-  if (foto) el("foto").src = "/static/pratos/" + encodeURIComponent(foto);
+  if (foto !== fotoDoDia) {
+    fotoDoDia = foto;
+    el("foto").hidden = true;
+    el("foto").removeAttribute("src");
+  }
+  buscarFoto();
   ajustarCardapio();
+}
+
+/** Só aparece depois de abrir. Enquanto falta, cada conferência tenta de novo. */
+function buscarFoto() {
+  if (fotoDoDia && el("foto").hidden) {
+    el("foto").src = "/fotos/" + encodeURIComponent(fotoDoDia);
+  }
 }
 
 /** Se os itens não cabem, diminui a letra e, por último, tira a foto. */
@@ -420,13 +480,7 @@ function fecharConfirmacao() {
   clearTimeout(fecharDepois);
   confirmacao = null;
   el("confirmacao").hidden = true;
-}
-
-/** Fecha se a lista nova mostra que não há mais o que confirmar. */
-function fecharConfirmacaoVencida() {
-  if (!confirmacao || confirmacao.enviando || confirmacao.encerrada) return;
-  const atual = linhas.get(confirmacao.aluno.matricula);
-  if (!atual || atual.aluno.registrado === confirmacao.vaiComer) fecharConfirmacao();
+  liberar();
 }
 
 async function confirmar() {
@@ -484,7 +538,10 @@ function concluir(titulo, texto) {
   el("aviso-titulo").textContent = titulo;
   el("aviso-texto").textContent = texto;
   el("aviso").hidden = false;
-  setTimeout(() => { el("aviso").hidden = true; }, FECHAR_AVISO);
+  setTimeout(() => {
+    el("aviso").hidden = true;
+    liberar();
+  }, FECHAR_AVISO);
 }
 
 // Toques
@@ -526,8 +583,8 @@ trilho.addEventListener("pointercancel", soltarBarra);
 lista.addEventListener("scroll", moverMarcador, { passive: true });
 el("voltar").addEventListener("click", fecharConfirmacao);
 el("confirmar").addEventListener("click", confirmar);
-el("foto").addEventListener("error", () => {
-  el("foto").hidden = true;
+el("foto").addEventListener("load", () => {
+  el("foto").hidden = false;
   ajustarCardapio();
 });
 window.addEventListener("resize", () => {
@@ -536,4 +593,4 @@ window.addEventListener("resize", () => {
 });
 
 mostrarRolagem();
-acompanharDia();
+acompanhar();

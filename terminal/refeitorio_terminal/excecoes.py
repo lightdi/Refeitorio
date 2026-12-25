@@ -49,7 +49,15 @@ class VoltaPrecisaConfirmar(ErroDeRegra):
 
     def __init__(self, ate):
         super().__init__()
-        self.detalhes = {"precisa_confirmar": True, "ate": ate}
+        self.detalhes = {"precisa_confirmar": True, "motivo": "volta", "ate": ate}
+
+
+class ParadaPrecisaConfirmar(ErroDeRegra):
+    mensagem = "Este terminal ficou muito tempo parado. Confirme se a data está certa."
+
+    def __init__(self, ate):
+        super().__init__()
+        self.detalhes = {"precisa_confirmar": True, "motivo": "parada_longa", "ate": ate}
 
 
 class AparelhoNaoReconhecido(ErroDeRegra):

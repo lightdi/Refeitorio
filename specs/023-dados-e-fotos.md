@@ -21,6 +21,8 @@ O terminal recebe turmas, alunos ativos, cardápios e fotos.
 - "Hoje" é o dia em Fortaleza, pelo relógio do servidor. `versao_dados` enviada nula, desconhecida ou de tipo errado recebe o pacote inteiro.
 - A versão não depende da ordem em que o banco devolve as linhas. O pacote sai na mesma resposta dos registros, e uma falha ao montá-lo não desfaz os registros já aceitos: a resposta vai com `dados` nulo e a versão que o terminal enviou.
 - Foto cujo arquivo sumiu do servidor dá 404.
+- A falha ao montar o pacote vai ao log só com o tipo e o lugar do erro. Se a versão enviada for de tipo errado, volta nula.
+- Curso ativo sem turma e turma ativa sem aluno também vão.
 
 ## Critérios de aceite
 

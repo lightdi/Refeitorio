@@ -1,0 +1,10 @@
+{# Uma linha da edição. Sem `item`, é o molde que `cardapio.js` preenche. #}
+<li>
+  <input type="hidden" name="itens" value="{{ item.pk|default:'' }}">
+  <span class="nome-do-item nome">{{ item.nome|default:'' }}</span>{% if item and not item.ativo %} <span class="badge text-bg-secondary">Inativo</span>{% endif %}
+  <span class="acoes">
+    <button type="button" data-acao="subir" title="Subir"><span aria-hidden="true">↑</span><span class="visually-hidden">Subir {{ item.nome|default:'' }}</span></button>
+    <button type="button" data-acao="descer" title="Descer"><span aria-hidden="true">↓</span><span class="visually-hidden">Descer {{ item.nome|default:'' }}</span></button>
+    <button type="button" data-acao="tirar" title="Tirar"><span aria-hidden="true">✕</span><span class="visually-hidden">Tirar {{ item.nome|default:'' }}</span></button>
+  </span>
+</li>

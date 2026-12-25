@@ -8,12 +8,12 @@
 | Curso | nome, ativo | nome único |
 | Turma | curso, nome, ordem, ativa | curso + nome único |
 | Aluno | matricula (texto), nome, turma, ativo | matricula é a chave primária e única sem diferenciar maiúsculas |
-| Foto | arquivo, descricao | reduzir no envio para até 800 px de largura |
-| Item | nome, principal (sim/não) | nome único, sem diferenciar maiúsculas |
-| Cardapio | data, refeicao, foto (opcional), itens em ordem | data + refeicao único |
-| Terminal | nome, refeitorio, hash do token, ativo, ultima_sincronizacao | |
+| Foto | arquivo, descricao, resumo, ativo | reduzir no envio para até 800 px de largura; resumo único |
+| Item | nome, principal (sim/não), ativo | nome único, sem diferenciar maiúsculas |
+| Cardapio | data, refeicao, foto (opcional), itens em ordem, alterado_em | data + refeicao único; item não se repete no mesmo cardápio |
+| Terminal | nome, refeitorio, resumo do token, ativo, ultima_sincronizacao, recusados | nome único, sem diferenciar maiúsculas |
 | Registro | id (UUID), aluno, turma, refeitorio, data, refeicao, tipo, vai_comer, registrado_em, recebido_em, terminal | aluno + data + refeicao + tipo único |
-| RegistroIncerto | os campos do Registro, com a data errada | resolvido quando alguém informa o dia ou descarta |
+| RegistroIncerto | os campos do Registro, com a data errada, resolvido_em, resolvido_por, resultado | resolvido quando alguém informa o dia ou descarta |
 | Importacao | turma, modelo, usuario, quando, totais | não guarda a planilha |
 
 - `refeicao`: `cafe`, `almoco` ou `janta`. A tela usa só `almoco` por enquanto.

@@ -70,8 +70,13 @@ def _situacao(terminal, limite):
 
 @transaction.atomic
 def salvar_terminal(objeto=None, *, nome, refeitorio, ativo):
-    # Lido de novo, com a linha travada: o token pode ter sido revogado há pouco.
+    # Lidos de novo, com a linha travada: o refeitório pode ter sido inativado, ou o
+    # token revogado, há pouco. Sempre o refeitório antes, como a turma e o aluno.
+    refeitorio = travar(refeitorio)
     terminal = travar(objeto) if objeto else Terminal()
+    # O terminal pode continuar no refeitório inativo em que já está, mas não ir para outro.
+    if not refeitorio.ativo and refeitorio.pk != terminal.refeitorio_id:
+        raise RegraDeCadastro("O refeitório está inativo. Escolha um refeitório ativo.")
     terminal.refeitorio = refeitorio
     terminal.ativo = ativo
     return gravar(terminal, nome, "Já existe um terminal com esse nome.")

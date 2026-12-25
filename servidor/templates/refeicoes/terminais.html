@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Terminais{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <div><h1>Terminais</h1><p class="m-0 text-secondary">Só o superusuário entra aqui.</p></div>
+  <a class="btn btn-primary" href="{% url 'terminal_novo' %}">Novo terminal</a>
+</div>
+{% if terminais %}
+{# No celular cada linha vira um bloco, com o nome da coluna antes do valor. #}
+<div class="card overflow-hidden">
+  <table class="table table-borderless align-middle m-0 tabela-usuarios">
+    <thead><tr class="d-none d-md-table-row border-bottom">
+      <th class="px-3">Nome</th><th class="px-3">Refeitório</th><th class="px-3">Última sincronização</th><th class="px-3">Recusados</th><th class="px-3">Situação</th><th></th>
+    </tr></thead>
+    <tbody>
+      {% for terminal in terminais %}
+      <tr class="d-block d-md-table-row py-2 {% if not forloop.last %}border-bottom{% endif %}">
+        <td class="d-block d-md-table-cell px-3 fw-semibold nome">{{ terminal.nome }}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 py-md-2 nome">{{ terminal.refeitorio.nome }}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 py-md-2"><span class="d-md-none text-secondary">Última sincronização: </span>{{ terminal.ultima_sincronizacao|date:"d/m/Y, H:i"|default:"Nunca" }}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 py-md-2"><span class="d-md-none text-secondary">Recusados: </span>{{ terminal.recusados }}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 py-md-2">{% if terminal.situacao == "Sem contato" %}<strong class="text-danger">{{ terminal.situacao }}</strong>{% else %}{% if terminal.situacao == "Conectado" %}<span aria-hidden="true">✓</span> {% endif %}{{ terminal.situacao }}{% endif %}</td>
+        <td class="d-block d-md-table-cell px-3 py-2 text-md-end"><a class="btn btn-secondary" href="{% url 'terminal' terminal.pk %}" aria-label="Editar terminal {{ terminal.nome }}">Editar</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card"><div class="card-body">Nenhum terminal cadastrado.</div></div>
+{% endif %}
+{% endblock %}

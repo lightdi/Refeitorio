@@ -24,6 +24,7 @@ A tela do aluno mostra os dados novos sem ninguém reabrir, e as fotos vindas do
 - **Banco falhando:** a tela responde sem `X-Dados`, e quem recebe assim não recarrega nada. O 404 de foto não vai para o cache.
 - **Curso que ficou sem turma:** vai para a primeira turma de todas.
 - **Painel de curso ou turma aberto:** a recarga pode fechá-lo. Os dados mudam poucas vezes por dia, e um painel esquecido aberto não pode impedir a atualização.
+- `GET /` diz também se há alunos, em `X-Tem-Alunos` (0 ou 1), lido na mesma consulta. É assim que a tela sabe quando mostrar "Aguardando os dados do servidor".
 
 ## Critérios de aceite
 

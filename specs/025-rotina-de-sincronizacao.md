@@ -28,6 +28,9 @@ O terminal envia os almoços e recebe alunos, turmas, cardápios e fotos em segu
 - **Banco:** a rotina nunca renomeia nem cria o banco no lugar do Flask. Se ele faltar ou estiver corrompido, avisa e espera. Abre a conexão a cada ciclo, porque o Flask pode trocar o arquivo ao ligar.
 - A rotina abre o banco sem mudar o modo do diário (`journal_mode`) e espera enquanto as tabelas não existirem, para não atrapalhar o Flask na primeira ligada.
 - `agora` ausente, sem fuso, anterior à data fixa do 018 ou depois de 2100 invalida a resposta inteira: nada é marcado como enviado nem gravado.
+- Pacote descartado ou foto que falhou não anula o contato: os registros aceitos ficam marcados, `ultima_sincronizacao` é gravada e o motivo vai ao log. Com `versao_dados` nova e `dados` nulo, a versão não é guardada.
+- Sem configuração, o processo avisa uma vez e fica parado, em vez de sair, para o systemd não o reiniciar sem parar.
+- O prazo de 10 segundos vale para o pedido inteiro, inclusive cada foto. Recusado com `recusado_em` no futuro é reenviado.
 - Só uma rotina por banco: a segunda avisa e sai.
 
 ## Critérios de aceite

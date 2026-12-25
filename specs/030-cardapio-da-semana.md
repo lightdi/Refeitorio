@@ -22,6 +22,8 @@ O perfil Cardápio monta café, almoço e janta de cada dia, como em `2-cardapio
 - `POST /cardapio/copiar/`, com `semana` e `refeicao`. Copia os dias mostrados, com sábado e domingo se tiverem cardápio. Não leva item nem foto inativos, diz quais ficaram de fora e pula o dia que ficar sem item.
 - Item ou foto inativos continuam no cardápio que já os tem, e podem ser salvos de novo nele, mas não entram em outro. Item repetido é recusado.
 - "Cardápio" vira o item do menu, e a tela tem links para itens e fotos, que saem do menu.
+- Depois do aviso de conflito, o formulário já traz a versão atual, e salvar de novo grava por cima, porque a pessoa viu o que mudou. `versao` ausente vale como vazia.
+- Depois de copiar, a tela mostra a semana seguinte. `dia` fora da `semana` pedida é ignorado. Copiar com `semana` ou `refeicao` inválida não copia nada.
 
 ## Critérios de aceite
 

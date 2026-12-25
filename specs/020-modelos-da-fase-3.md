@@ -14,6 +14,11 @@ Cria no servidor as tabelas de terminais, registros e cardápio, numa migração
 - Aplicação `refeicoes`: `Terminal`, `Registro` e `RegistroIncerto`. Aplicação `cardapios`: `Foto`, `Item`, `Cardapio` e `ItemDoCardapio` (com `ordem`). Campos e restrições de `docs/regras-e-dados.md`.
 - `Terminal`: `nome` único sem diferenciar maiúsculas, `refeitorio`, `resumo_do_token` (vazio enquanto não gerado), `ativo`, `ultima_sincronizacao` e `recusados`, com quantos registros foram recusados na última.
 - `RegistroIncerto`: os campos do `Registro`, mais `resolvido_em`, `resolvido_por` e `resultado` (`aceito`, `repetido` ou `descartado`).
+- `Item` e `Foto` têm `ativo`. `Foto.resumo`, o SHA-256 da imagem gravada, é único e dá nome ao arquivo. `Cardapio.alterado_em` muda a cada gravação, para o 030 avisar quem edita por cima de outra pessoa.
+- Num cardápio, não se repete item nem `ordem`. Apagar o cardápio apaga só a lista de itens dele.
+- `resolvido_em`, `resolvido_por` e `resultado` são preenchidos juntos ou ficam vazios, conferido no banco.
+- Item e foto em uso, refeitório com terminal e usuário que resolveu um incerto não podem ser apagados. A proteção do CA-05 vale também para o `RegistroIncerto`.
+- O `id` do `RegistroIncerto` é o UUID que veio do terminal, único.
 - `refeicao`, `tipo` e `resultado` são conferidos também no banco. Aluno, turma, refeitório e terminal com registro não podem ser apagados.
 
 ## Critérios de aceite

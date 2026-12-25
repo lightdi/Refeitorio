@@ -17,7 +17,22 @@ O servidor recebe os almoços de cada terminal, sem duplicar nem perder. Atende 
 - Aluno inativo ou que mudou de turma é aceito, e vale a turma enviada.
 - Mesmo aluno, data, refeição e tipo: vale o maior `registrado_em`, com o refeitório e o terminal dele. Se for igual, nada muda. Os dois `id` são aceitos.
 - Com `data_incerta`, ou com `registrado_em` mais de 5 minutos à frente da hora do servidor, vai para `RegistroIncerto`.
-- Nenhum nome ou matrícula vai para log.
+- `versao_dados` e `dados` vêm nulos na resposta até o 023, e `agora` é a hora do servidor com fuso.
+- Os registros são gravados em ordem fixa, pela chave única, para dois envios simultâneos não travarem um ao outro. Se ainda assim o banco recusar por disputa, o servidor repete sozinho.
+- O mesmo aluno, data, refeição e tipo pode aparecer duas vezes no lote: vale a mesma regra do mais recente.
+- `recebido_em` muda junto com o registro. `id` de um registro mais antigo que o gravado também é aceito e não fica guardado.
+- Aceita só `Content-Type` JSON, corpo de até 1 MB e `registrado_em` com fuso.
+- **`id` que já está em `RegistroIncerto`,** com o mesmo aluno, refeição e tipo, mesmo que a data mude:
+  - com a mesma data e hora do guardado: aceito e nada muda, mesmo já resolvido e mesmo que a hora já não esteja no futuro;
+  - ainda sem solução e chega certo, com outra data ou hora, maior ou menor: vai para `Registro` e sai de `RegistroIncerto`, na mesma transação. A hora corrigida costuma ser menor que a errada;
+  - ainda sem solução e chega incerto: atualiza o guardado se for mais novo; senão, aceito e nada muda;
+  - já resolvido e chega certo com outra data ou hora, ou chega incerto mais novo: recusado, com o motivo `registro incerto ja resolvido`. Incerto mais antigo é aceito e nada muda.
+- **`id` que já está em `Registro` e volta incerto, com a mesma chave:** com a mesma hora, é aceito e nada muda. Com outra, vai para `RegistroIncerto`, e o 028 decide.
+- `id` ausente ou que não é UUID recusa só aquele registro. Endereços sem barra no fim. `Content-Type` errado dá 415.
+- **Motivos:** `matricula desconhecida`, `turma desconhecida`, `valor invalido`, `data diferente do dia do registro`, `id ja usado`, `registro incerto ja resolvido`.
+- Nenhum nome, matrícula ou token vai para log em produção (`DEPURAR=0`).
+- **Token conferido de novo depois da trava do terminal:** se ele foi revogado, trocado ou o terminal inativado durante o envio, responde 401 e nada é gravado. O refeitório que vale é o do terminal já travado.
+- **`id` que está em `Registro` e também como incerto,** e depois chega com data certa em outro dia: é recusado com `id ja usado`. Nada se perde, porque os dois continuam guardados, e o incerto se resolve no 028.
 
 ## Critérios de aceite
 

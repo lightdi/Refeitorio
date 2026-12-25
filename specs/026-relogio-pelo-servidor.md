@@ -1,7 +1,7 @@
 # 026: terminal: relógio pelo servidor
 
 - **Fase:** 3
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 025
 - **Pode ser paralelo com:** 027, 028, 030
 

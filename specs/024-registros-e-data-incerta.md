@@ -1,7 +1,7 @@
 # 024: terminal: preparo dos registros e data incerta
 
 - **Fase:** 3
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 018
 - **Pode ser paralelo com:** 020, 021, 022, 029
 

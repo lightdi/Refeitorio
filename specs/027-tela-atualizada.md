@@ -1,7 +1,7 @@
 # 027: terminal: tela atualizada e fotos
 
 - **Fase:** 3
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 025
 - **Pode ser paralelo com:** 026, 028, 030
 

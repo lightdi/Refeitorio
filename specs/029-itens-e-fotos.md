@@ -1,7 +1,7 @@
 # 029: itens e fotos do cardápio
 
 - **Fase:** 3
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 020
 - **Pode ser paralelo com:** 022, 023, 024, 025
 

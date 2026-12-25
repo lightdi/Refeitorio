@@ -1,7 +1,7 @@
 # 028: almoços com a data errada
 
 - **Fase:** 3
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 022
 - **Pode ser paralelo com:** 025, 026, 027
 

@@ -4,6 +4,7 @@ O que é novo é importado dentro das funções para cada critério falhar por s
 """
 
 import re
+import unicodedata
 
 import pytest
 
@@ -67,6 +68,15 @@ def test_ca01_limpar_nome(texto, limpo):
     from cadastros.services import limpar_nome
 
     assert limpar_nome(texto) == limpo
+
+
+def test_spec021_limpar_nome_junta_os_acentos_e_nao_troca_outros_simbolos():
+    from cadastros.services import limpar_nome
+
+    nome = unicodedata.normalize("NFC", "São Gonçalo, 1º ano ½")
+
+    assert limpar_nome(unicodedata.normalize("NFD", nome)) == nome
+    assert limpar_nome(nome) == nome
 
 
 @pytest.mark.parametrize("tipo", TIPOS)
@@ -133,6 +143,26 @@ def test_ca02_nome_repetido_e_recusado(tipo, repetido, ativo):
 
     assert "já existe" in mensagem.lower()
     assert MODELOS[tipo].objects.get().nome == "Informática"
+
+
+@pytest.mark.parametrize("formas", [("NFC", "NFD"), ("NFD", "NFC")], ids="-".join)
+@pytest.mark.parametrize("nome", ["Informática", "INFORMÁTICA"])
+@pytest.mark.parametrize("tipo", TIPOS)
+def test_spec021_acento_escrito_de_outro_jeito_e_o_mesmo_nome(tipo, nome, formas):
+    gravado = unicodedata.normalize(formas[0], "Informática")
+    salvar(tipo, **campos_de(tipo, gravado))
+
+    mensagem = recusa(tipo, **campos_de(tipo, unicodedata.normalize(formas[1], nome)))
+
+    assert "já existe" in mensagem.lower()
+    assert MODELOS[tipo].objects.count() == 1
+
+
+@pytest.mark.parametrize("tipo", TIPOS)
+def test_spec021_o_tamanho_do_nome_vale_com_os_acentos_juntos(tipo):
+    salvar(tipo, **campos_de(tipo, unicodedata.normalize("NFD", "á" * 100)))
+
+    assert len(MODELOS[tipo].objects.get().nome) == 100
 
 
 @pytest.mark.parametrize("tipo", TIPOS)

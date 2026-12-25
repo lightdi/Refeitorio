@@ -322,6 +322,35 @@ def test_ca05_o_banco_tambem_recusa_apagar(nome_do_modelo, alvo):
     assert modelo.objects.count() == 1
 
 
+@pytest.mark.parametrize("por_consulta", [False, True], ids=["objeto", "consulta"])
+def test_contrato_apagar_refeitorio_com_terminal_e_recusado(por_consulta):
+    refeitorio = criar_terminal().refeitorio
+    consulta = Refeitorio.objects.filter(pk=refeitorio.pk)
+
+    with pytest.raises(ProtectedError):
+        (consulta if por_consulta else refeitorio).delete()
+
+    assert consulta.exists()
+    assert modelo_por_nome("Terminal").objects.count() == 1
+
+
+@pytest.mark.parametrize("por_consulta", [False, True], ids=["objeto", "consulta"])
+def test_contrato_apagar_usuario_que_resolveu_um_incerto_e_recusado(por_consulta):
+    RegistroIncerto = modelo_por_nome("RegistroIncerto")
+    usuario = get_user_model().objects.create_user("pessoa.exemplo")
+    gravar(RegistroIncerto, **campos_do_registro())
+    RegistroIncerto.objects.update(
+        resultado="descartado", resolvido_em=timezone.now(), resolvido_por=usuario
+    )
+    consulta = get_user_model().objects.filter(pk=usuario.pk)
+
+    with pytest.raises(ProtectedError):
+        (consulta if por_consulta else usuario).delete()
+
+    assert consulta.exists()
+    assert RegistroIncerto.objects.get().resolvido_por == usuario
+
+
 # Contrato sem critério próprio
 
 
@@ -417,6 +446,33 @@ def test_contrato_incerto_nasce_sem_resolucao():
     assert lido.resolvido_em is None
     assert lido.resolvido_por is None
     assert not lido.resultado
+
+
+@pytest.mark.parametrize(
+    "preenchidos",
+    [
+        ("resolvido_em",),
+        ("resolvido_por",),
+        ("resultado",),
+        ("resolvido_em", "resolvido_por"),
+        ("resolvido_em", "resultado"),
+        ("resolvido_por", "resultado"),
+    ],
+    ids="+".join,
+)
+def test_contrato_resolucao_pela_metade_e_recusada(preenchidos):
+    RegistroIncerto = modelo_por_nome("RegistroIncerto")
+    gravar(RegistroIncerto, **campos_do_registro())
+    resolucao = {
+        "resolvido_em": timezone.now(),
+        "resolvido_por": get_user_model().objects.create_user("pessoa.exemplo"),
+        "resultado": "aceito",
+    }
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        RegistroIncerto.objects.update(
+            **{campo: resolucao[campo] for campo in preenchidos}
+        )
 
 
 def test_contrato_terminal_valores_padrao():

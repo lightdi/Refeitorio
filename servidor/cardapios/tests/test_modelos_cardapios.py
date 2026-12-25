@@ -8,7 +8,9 @@ A gravação usa `bulk_create` e `update`, que não passam por `save` nem
 from datetime import date, timedelta
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
+from django.db.models import ProtectedError
+from django.utils import timezone
 
 pytestmark = pytest.mark.django_db
 
@@ -28,6 +30,18 @@ def gravar(nome_do_modelo, **campos):
 
 def criar_item(nome="Feijão exemplo", principal=False):
     return gravar("Item", nome=nome, principal=principal)
+
+
+def criar_foto(resumo="a1" * 32, **campos):
+    return gravar(
+        "Foto",
+        **{
+            "arquivo": f"{resumo}.jpg",
+            "descricao": "Prato exemplo",
+            "resumo": resumo,
+            **campos,
+        },
+    )
 
 
 def criar_cardapio(data=DIA, refeicao="almoco", **campos):
@@ -124,7 +138,7 @@ def test_ca04_itens_voltam_na_ordem_gravada():
 
 def test_contrato_foto_do_cardapio_e_opcional():
     Cardapio = modelo_por_nome("Cardapio")
-    foto = gravar("Foto", arquivo="exemplo.jpg", descricao="Prato exemplo")
+    foto = criar_foto()
     criar_cardapio()
     criar_cardapio(refeicao="janta", foto=foto)
 
@@ -132,7 +146,7 @@ def test_contrato_foto_do_cardapio_e_opcional():
     lida = Cardapio.objects.get(refeicao="janta").foto
     assert lida == foto
     assert lida.descricao == "Prato exemplo"
-    assert lida.arquivo.name == "exemplo.jpg"
+    assert lida.arquivo.name == foto.arquivo.name
 
 
 def test_contrato_cardapio_sem_data_e_recusado():
@@ -159,3 +173,103 @@ def test_contrato_cardapio_aceita_mais_de_um_item_principal():
 
     principais = ItemDoCardapio.objects.filter(cardapio=cardapio, item__principal=True)
     assert principais.count() == 2
+
+
+@pytest.mark.parametrize("nome_do_modelo", ["Item", "Foto"])
+def test_contrato_item_e_foto_nascem_ativos_e_podem_ser_inativados(nome_do_modelo):
+    modelo = modelo_por_nome(nome_do_modelo)
+    {"Item": criar_item, "Foto": criar_foto}[nome_do_modelo]()
+    assert modelo.objects.get().ativo is True
+
+    modelo.objects.update(ativo=False)
+    assert modelo.objects.get().ativo is False
+
+
+def test_contrato_resumo_da_foto_repetido_e_recusado():
+    Foto = modelo_por_nome("Foto")
+    criar_foto("a1" * 32)
+    criar_foto("b2" * 32)
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        criar_foto("a1" * 32, arquivo="outro.jpg", descricao="Outro prato")
+
+    assert Foto.objects.count() == 2
+
+
+def test_contrato_foto_sem_resumo_e_recusada():
+    modelo_por_nome("Foto")
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        criar_foto(resumo=None)
+
+
+def test_contrato_alterado_em_muda_a_cada_gravacao():
+    Cardapio = modelo_por_nome("Cardapio")
+    antes = timezone.now()
+    cardapio = Cardapio.objects.create(data=DIA, refeicao="almoco")
+    horas = [Cardapio.objects.get().alterado_em]
+    for _ in range(2):
+        cardapio.save()
+        horas.append(Cardapio.objects.get().alterado_em)
+
+    assert all(timezone.is_aware(hora) for hora in horas)
+    assert antes <= horas[0] < horas[1] < horas[2] <= timezone.now()
+
+
+@pytest.mark.parametrize("repetido", ["item", "ordem"])
+def test_contrato_item_ou_ordem_repetidos_no_mesmo_cardapio_sao_recusados(repetido):
+    ItemDoCardapio = modelo_por_nome("ItemDoCardapio")
+    cardapio = criar_cardapio()
+    primeiro = {"item": criar_item("Arroz"), "ordem": 1}
+    segundo = {"item": criar_item("Suco"), "ordem": 2, repetido: primeiro[repetido]}
+    gravar("ItemDoCardapio", cardapio=cardapio, **primeiro)
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        gravar("ItemDoCardapio", cardapio=cardapio, **segundo)
+        # Vale também se o banco só conferir no fim da transação.
+        with connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+    assert ItemDoCardapio.objects.count() == 1
+
+
+def test_contrato_mesmo_item_e_ordem_em_cardapios_diferentes_sao_aceitos():
+    ItemDoCardapio = modelo_por_nome("ItemDoCardapio")
+    item = criar_item()
+    for refeicao in ("almoco", "janta"):
+        cardapio = criar_cardapio(refeicao=refeicao)
+        gravar("ItemDoCardapio", cardapio=cardapio, item=item, ordem=1)
+
+    assert ItemDoCardapio.objects.filter(item=item, ordem=1).count() == 2
+
+
+def test_contrato_apagar_cardapio_leva_so_a_lista_dele():
+    item, foto = criar_item(), criar_foto()
+    almoco = criar_cardapio(foto=foto)
+    janta = criar_cardapio(refeicao="janta", foto=foto)
+    for cardapio in (almoco, janta):
+        gravar("ItemDoCardapio", cardapio=cardapio, item=item, ordem=1)
+
+    almoco.delete()
+
+    assert modelo_por_nome("Cardapio").objects.get() == janta
+    assert modelo_por_nome("ItemDoCardapio").objects.get().cardapio == janta
+    assert modelo_por_nome("Item").objects.get() == item
+    assert modelo_por_nome("Foto").objects.get() == foto
+
+
+@pytest.mark.parametrize("alvo", ["item", "foto"])
+@pytest.mark.parametrize("por_consulta", [False, True], ids=["objeto", "consulta"])
+def test_contrato_apagar_item_ou_foto_em_uso_e_recusado(alvo, por_consulta):
+    em_uso = {"item": criar_item(), "foto": criar_foto()}
+    cardapio = criar_cardapio(foto=em_uso["foto"])
+    gravar("ItemDoCardapio", cardapio=cardapio, item=em_uso["item"], ordem=1)
+    objeto = em_uso[alvo]
+    consulta = type(objeto).objects.filter(pk=objeto.pk)
+
+    with pytest.raises(ProtectedError):
+        (consulta if por_consulta else objeto).delete()
+
+    assert consulta.exists()
+    assert modelo_por_nome("Cardapio").objects.get().foto == em_uso["foto"]
+    assert modelo_por_nome("ItemDoCardapio").objects.count() == 1

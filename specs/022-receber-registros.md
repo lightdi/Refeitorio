@@ -23,9 +23,10 @@ O servidor recebe os almoços de cada terminal, sem duplicar nem perder. Atende 
 - `recebido_em` muda junto com o registro. `id` de um registro mais antigo que o gravado também é aceito e não fica guardado.
 - Aceita só `Content-Type` JSON, corpo de até 1 MB e `registrado_em` com fuso.
 - **`id` que já está em `RegistroIncerto`,** com o mesmo aluno, refeição e tipo, mesmo que a data mude:
-  - igual ao guardado ou mais antigo: aceito, nada muda, mesmo já resolvido;
-  - mais novo, ainda sem solução: se chega incerto, atualiza o guardado; se chega certo, vai para `Registro` e sai de `RegistroIncerto`, na mesma transação;
-  - mais novo, já resolvido: recusado, com o motivo `registro incerto ja resolvido`. Nunca é aceito sem gravar.
+  - com a mesma data e hora do guardado: aceito e nada muda, mesmo já resolvido e mesmo que a hora já não esteja no futuro;
+  - ainda sem solução e chega certo, com outra data ou hora, maior ou menor: vai para `Registro` e sai de `RegistroIncerto`, na mesma transação. A hora corrigida costuma ser menor que a errada;
+  - ainda sem solução e chega incerto: atualiza o guardado se for mais novo; senão, aceito e nada muda;
+  - já resolvido e chega certo com outra data ou hora, ou chega incerto mais novo: recusado, com o motivo `registro incerto ja resolvido`. Incerto mais antigo é aceito e nada muda.
 - `id` ausente ou que não é UUID recusa só aquele registro. Endereços sem barra no fim. `Content-Type` errado dá 415.
 - **Motivos:** `matricula desconhecida`, `turma desconhecida`, `valor invalido`, `data diferente do dia do registro`, `id ja usado`, `registro incerto ja resolvido`.
 - Nenhum nome, matrícula ou token vai para log em produção (`DEPURAR=0`).

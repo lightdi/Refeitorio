@@ -21,8 +21,14 @@ O servidor recebe os almoços de cada terminal, sem duplicar nem perder. Atende 
 - Os registros são gravados em ordem fixa, pela chave única, para dois envios simultâneos não travarem um ao outro. Se ainda assim o banco recusar por disputa, o servidor repete sozinho.
 - O mesmo aluno, data, refeição e tipo pode aparecer duas vezes no lote: vale a mesma regra do mais recente.
 - `recebido_em` muda junto com o registro. `id` de um registro mais antigo que o gravado também é aceito e não fica guardado.
-- Aceita só `Content-Type` JSON, corpo de até 1 MB e `registrado_em` com fuso. Repetir um incerto já guardado, mesmo já resolvido, é aceito e nada muda.
-- Nenhum nome ou matrícula vai para log.
+- Aceita só `Content-Type` JSON, corpo de até 1 MB e `registrado_em` com fuso.
+- **`id` que já está em `RegistroIncerto`,** com o mesmo aluno, refeição e tipo, mesmo que a data mude:
+  - igual ao guardado ou mais antigo: aceito, nada muda, mesmo já resolvido;
+  - mais novo, ainda sem solução: se chega incerto, atualiza o guardado; se chega certo, vai para `Registro` e sai de `RegistroIncerto`, na mesma transação;
+  - mais novo, já resolvido: recusado, com o motivo `registro incerto ja resolvido`. Nunca é aceito sem gravar.
+- `id` ausente ou que não é UUID recusa só aquele registro. Endereços sem barra no fim. `Content-Type` errado dá 415.
+- **Motivos:** `matricula desconhecida`, `turma desconhecida`, `valor invalido`, `data diferente do dia do registro`, `id ja usado`, `registro incerto ja resolvido`.
+- Nenhum nome, matrícula ou token vai para log em produção (`DEPURAR=0`).
 
 ## Critérios de aceite
 

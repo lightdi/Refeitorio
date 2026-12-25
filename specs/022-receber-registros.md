@@ -1,7 +1,7 @@
 # 022: API que recebe os registros
 
 - **Fase:** 3
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 021
 - **Pode ser paralelo com:** 024, 025, 029
 

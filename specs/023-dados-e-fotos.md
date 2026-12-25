@@ -35,7 +35,8 @@ O terminal recebe turmas, alunos ativos, cardápios e fotos.
 ## Arquivos
 
 - Criar: testes
-- Alterar: `servidor/refeicoes/api.py`, `servidor/refeicoes/services.py`
+- Criar: `servidor/refeicoes/pacote.py`
+- Alterar: `servidor/refeicoes/api.py`, `servidor/config/urls.py`, `servidor/cardapios/views.py`
 
 ## Fora deste spec
 

@@ -20,7 +20,7 @@ Depois de uma correção, você recebe também a lista de defeitos e os arquivos
 ## O que conferir
 
 1. **Atualização:** o branch contém o `development` atual. Se não, devolva para a sessão principal.
-2. **Testes:** comece por aqui, antes de ler o código: a espera custa menos com pouco contexto. Rode a suíte completa da aplicação alterada, não só os testes do spec. Nenhum pode falhar. Teste pulado precisa de motivo aceitável.
+2. **Testes:** comece por aqui, antes de ler o código: a espera custa menos com pouco contexto. Rode a suíte completa da aplicação alterada, com `.claude/scripts/testar.sh servidor` ou `terminal` na raiz da pasta de trabalho, não só os testes do spec. Nenhum pode falhar. Teste pulado precisa de motivo aceitável.
 3. **Critérios de aceite:** cada um tem teste que falharia se o comportamento quebrasse. Os marcados como conferidos à mão, confira você. Não reprove por falta de teste além do que o `testador` deve escrever: um por critério, mais até dois de limite onde houver risco de perder dado, vazar dado ou furar permissão.
 4. **Separação:** nenhum commit `feat` ou `fix` mexe em pasta de teste. Olhe commit por commit.
 5. **Arquivos:** só mudaram os previstos no spec, fora migração e arquivo vazio de pacote.

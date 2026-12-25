@@ -21,6 +21,7 @@ from .excecoes import (
     DataJaConfirmada,
     DataNaoConfirmada,
     DataNaoPodeSerConfirmada,
+    ParadaPrecisaConfirmar,
     PedidoInvalido,
     VoltaPrecisaConfirmar,
 )
@@ -97,7 +98,7 @@ def confirmar(caminho, agora, confirmar_parada=False):
         if not minima <= agora <= limite:
             raise DataNaoPodeSerConfirmada
         if agora > maxima and not confirmar_parada:
-            raise _pedir_confirmacao_da_parada(minima)
+            raise ParadaPrecisaConfirmar(_escrever(minima))
         _guardar(conexao, CHAVE_CONFIRMADO, boot_id)
 
 
@@ -114,9 +115,9 @@ def ajustar(
                 raise DataForaDosLimites(DATA_FIXA, limite)
             volta = instante < minima
             if volta and not confirmar_volta:
-                raise _pedir_confirmacao_da_volta(minima)
+                raise VoltaPrecisaConfirmar(_escrever(minima))
             if instante > maxima and not confirmar_parada:
-                raise _pedir_confirmacao_da_parada(minima)
+                raise ParadaPrecisaConfirmar(_escrever(minima))
         # Fora da transação: o script pode demorar.
         _chamar_script(comando, nova)
         log.warning("Relógio ajustado de %s para %s.", _escrever(agora), nova)
@@ -126,20 +127,6 @@ def ajustar(
                 _separar_incertos(conexao, instante)
                 _guardar(conexao, CHAVE_VOLTA, json.dumps(_montar_volta(conexao, instante)))
             _guardar(conexao, CHAVE_CONFIRMADO, boot_id)
-
-
-def _pedir_confirmacao_da_volta(minima):
-    erro = VoltaPrecisaConfirmar(_escrever(minima))
-    erro.detalhes["motivo"] = "volta"
-    return erro
-
-
-def _pedir_confirmacao_da_parada(minima):
-    # A mesma exceção da volta: a resposta só muda no motivo e na mensagem.
-    erro = VoltaPrecisaConfirmar(_escrever(minima))
-    erro.detalhes["motivo"] = "parada_longa"
-    erro.mensagem = "Este terminal ficou muito tempo parado. Confirme se a data está certa."
-    return erro
 
 
 def _ler_nova(nova):

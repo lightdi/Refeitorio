@@ -19,6 +19,7 @@ SITUACOES = {
     excecoes.DataNaoPodeSerConfirmada: 409,
     excecoes.DataForaDosLimites: 409,
     excecoes.VoltaPrecisaConfirmar: 409,
+    excecoes.ParadaPrecisaConfirmar: 409,
     excecoes.AparelhoNaoReconhecido: 503,
     excecoes.AjusteFalhou: 503,
 }

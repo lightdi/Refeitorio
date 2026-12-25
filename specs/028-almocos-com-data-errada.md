@@ -22,6 +22,10 @@ O perfil Alunos informa o dia certo dos almoços gravados com a data errada, e e
 - O dia vai de um ano atrás até hoje, no fuso de Fortaleza. A hora é a gravada pelo terminal.
 - O `Registro` criado fica com o `id`, a turma e o refeitório do incerto. O mesmo aluno repetido no grupo: vale o mais recente, e os outros viram `repetido`. Se o `id` já existe em `Registro`, também vira `repetido`.
 - Usa a mesma ordem de travas do 022, porque o terminal pode estar enviando ao mesmo tempo.
+- Se o dia escolhido é hoje e o grupo tem hora que ainda não chegou, o grupo é recusado, com a hora a partir da qual pode. Senão, um "Desfazer" de verdade feito antes dessa hora seria ignorado.
+- Primeiro saem como `repetido` os que já têm o `id` em `Registro`. Entre os que sobram do mesmo aluno, vale o mais recente.
+- A mensagem final conta à parte os almoços que passaram a contar, os cancelamentos e os repetidos.
+- Registro que o terminal mudou depois de a tela abrir continua pendente. A confirmação leva a prova assinada do que a pessoa viu, sem um campo por registro.
 
 ## Critérios de aceite
 

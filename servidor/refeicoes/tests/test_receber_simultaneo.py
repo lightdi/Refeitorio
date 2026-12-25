@@ -9,8 +9,8 @@ import pytest
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, OperationalError, connection, transaction
 
-from refeicoes.models import Registro, RegistroIncerto
-from test_modelos_refeicoes import criar_aluno, criar_turma
+from refeicoes.models import Registro, RegistroIncerto, Terminal
+from test_modelos_refeicoes import criar_aluno, criar_refeitorio, criar_turma
 from test_receber_registros import (
     ID_JA_USADO,
     INCERTO_RESOLVIDO,
@@ -29,6 +29,7 @@ from test_receber_registros import (
     linhas,
     registro,
     resolver,
+    resumo,
     terminal_com_token,
 )
 
@@ -236,6 +237,49 @@ def test_ca02_incerto_resolvido_durante_o_envio_e_recusado(terminal, turma, ince
     assert linhas() == []
     lido = RegistroIncerto.objects.get()
     assert (lido.registrado_em, lido.resultado) == (MEIO_DIA, "descartado")
+
+
+# O terminal muda durante o envio
+
+
+@pytest.mark.parametrize(
+    "mudanca",
+    [{"resumo_do_token": ""}, {"resumo_do_token": resumo(OUTRO_TOKEN)}, {"ativo": False}],
+    ids=["revogado", "trocado", "inativado"],
+)
+def test_ca07_token_que_deixa_de_valer_durante_o_envio_responde_401(
+    terminal, turma, mudanca
+):
+    aluno = criar_aluno(turma)
+    lote = [
+        registro(aluno),
+        registro(aluno, data_incerta=True),
+        registro(aluno, refeicao="lanche"),
+    ]
+    [antes] = linhas(Terminal)
+
+    resposta = enviar_durante(
+        lambda: Terminal.objects.filter(pk=terminal.pk).update(**mudanca), *lote
+    )
+
+    do_json(resposta, 401)
+    assert linhas() == linhas(RegistroIncerto) == []
+    assert linhas(Terminal) == [{**antes, **mudanca}]
+
+
+def test_ca04_refeitorio_do_terminal_trocado_durante_o_envio_vale_o_novo(terminal, turma):
+    aluno = criar_aluno(turma)
+    novo = criar_refeitorio("Refeitório Novo")
+    lote = [registro(aluno), registro(aluno, data_incerta=True)]
+
+    resposta = enviar_durante(
+        lambda: Terminal.objects.filter(pk=terminal.pk).update(refeitorio=novo), *lote
+    )
+
+    conferir(resposta, aceitos=lote)
+    assert Registro.objects.get().refeitorio == novo
+    assert RegistroIncerto.objects.get().refeitorio == novo
+    assert Terminal.objects.get().refeitorio == novo
 
 
 # Falha no meio

@@ -16,6 +16,11 @@ O terminal recebe turmas, alunos ativos, cardápios e fotos.
 - A versão é um resumo do conteúdo: muda quando ele muda, inclusive na virada do dia, e só então.
 - `GET /api/v1/fotos/<nome>`: a foto reduzida, com token. O nome é o resumo do conteúdo, então nunca muda de imagem.
 - Só saem os campos listados.
+- **Pacote sempre coerente:** todo aluno está numa turma do pacote e toda turma num curso dele, mesmo que alguém altere o cadastro na mesma hora. O terminal descarta o que não for.
+- `foto` é `<resumo>.jpg` ou nulo, e `itens` é a lista de nomes, na ordem. Item ou foto inativos que estão num cardápio vão junto.
+- "Hoje" é o dia em Fortaleza, pelo relógio do servidor. `versao_dados` enviada nula, desconhecida ou de tipo errado recebe o pacote inteiro.
+- A versão não depende da ordem em que o banco devolve as linhas. O pacote sai na mesma resposta dos registros, e uma falha ao montá-lo não desfaz os registros já aceitos: a resposta vai com `dados` nulo e a versão que o terminal enviou.
+- Foto cujo arquivo sumiu do servidor dá 404.
 
 ## Critérios de aceite
 

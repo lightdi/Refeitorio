@@ -9,6 +9,8 @@
 
 Ao ligar, ninguém registra antes de a data ser confirmada ou ajustada, sem teclado. Atende ao critério de pronto 10. O acerto pelo servidor entra na fase 3.
 
+> **Mudado pelo spec 024:** passar dos 120 dias pede uma segunda confirmação em vez de recusar, até 5 anos; e, ao voltar a data, os registros não enviados que ficaram à frente vão para `registro_incerto`. Onde este texto disser outra coisa, vale o 024.
+
 ## Contrato
 
 - A confirmação vale até o aparelho religar, reconhecido pelo `boot_id` do Linux. Reiniciar só o serviço não pergunta de novo.

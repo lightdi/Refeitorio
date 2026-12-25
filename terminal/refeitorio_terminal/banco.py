@@ -20,6 +20,22 @@ FORMATO_INVALIDO = "unsupported file format"
 
 log = logging.getLogger(__name__)
 
+# Em que ligada do aparelho o registro mudou, e quantos segundos depois de ligar.
+# Nulas nos registros de antes do spec 024.
+COLUNAS_NOVAS = ("boot_id TEXT", "segundos_ligado REAL")
+# Iguais em `registro` e em `registro_incerto`.
+CAMPOS_DO_REGISTRO = f"""
+        id TEXT NOT NULL PRIMARY KEY,
+        matricula TEXT NOT NULL,
+        turma_id INTEGER NOT NULL,
+        data TEXT NOT NULL,
+        refeicao TEXT NOT NULL,
+        tipo TEXT NOT NULL,
+        vai_comer INTEGER NOT NULL,
+        registrado_em TEXT NOT NULL,
+        enviado INTEGER NOT NULL DEFAULT 0,
+        {", ".join(COLUNAS_NOVAS)}"""
+
 ESTRUTURA = (
     """CREATE TABLE IF NOT EXISTS configuracao (
         chave TEXT NOT NULL PRIMARY KEY,
@@ -52,18 +68,15 @@ ESTRUTURA = (
     )""",
     # Sem chave estrangeira: a sincronização troca aluno e turma, e o registro fica.
     # A data vem primeiro na chave única para ela servir de índice do dia.
-    """CREATE TABLE IF NOT EXISTS registro (
-        id TEXT NOT NULL PRIMARY KEY,
-        matricula TEXT NOT NULL,
-        turma_id INTEGER NOT NULL,
-        data TEXT NOT NULL,
-        refeicao TEXT NOT NULL,
-        tipo TEXT NOT NULL,
-        vai_comer INTEGER NOT NULL,
-        registrado_em TEXT NOT NULL,
-        enviado INTEGER NOT NULL DEFAULT 0,
+    f"""CREATE TABLE IF NOT EXISTS registro ({CAMPOS_DO_REGISTRO},
         UNIQUE (data, refeicao, tipo, matricula)
     )""",
+    # Só os não enviados: o índice fica pequeno. A consulta precisa dizer `enviado = 0`.
+    "CREATE INDEX IF NOT EXISTS registro_nao_enviado ON registro (enviado) "
+    "WHERE enviado = 0",
+    # Feitos com a data adiantada por engano. O mesmo engano pode se repetir, por isso
+    # só o id é único.
+    f"CREATE TABLE IF NOT EXISTS registro_incerto ({CAMPOS_DO_REGISTRO})",
 )
 
 
@@ -83,12 +96,24 @@ def conectar(caminho):
 
 
 def preparar(caminho):
-    """Cria as tabelas que faltarem, sem mexer nos dados."""
+    """Cria as tabelas e as colunas que faltarem, sem mexer nos dados."""
     with closing(conectar(caminho)) as conexao, conexao:
         # Uma transação só: cada commit espera o disco, que é lento no TV Box.
-        conexao.execute("BEGIN")
+        # Trava antes de conferir as colunas: dois processos podem abrir juntos.
+        conexao.execute("BEGIN IMMEDIATE")
         for comando in ESTRUTURA:
             conexao.execute(comando)
+        _completar_registro(conexao)
+
+
+def _completar_registro(conexao):
+    """Banco criado antes do spec 024 não tem as colunas novas."""
+    existentes = {
+        nome for _, nome, *_ in conexao.execute("PRAGMA table_info(registro)")
+    }
+    for coluna in COLUNAS_NOVAS:
+        if coluna.split()[0] not in existentes:
+            conexao.execute(f"ALTER TABLE registro ADD COLUMN {coluna}")
 
 
 def abrir_ou_recuperar(caminho):

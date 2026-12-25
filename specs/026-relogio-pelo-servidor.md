@@ -33,6 +33,9 @@ Com internet, ninguém precisa confirmar a data, e os almoços feitos com a hora
 - **Sem data confirmada:** a cada 5 segundos vai só o pedido da hora. O envio acontece se houver pendentes ou a cada 5 minutos.
 - **Script que falha:** a correção e o envio acontecem do mesmo jeito, porque não dependem do relógio, e cada ciclo tenta o ajuste de novo. A data não é confirmada, e a tela de ajuste continua disponível. Se alguém já tinha confirmado, o terminal segue como estava.
 - **`/relogio`:** nos primeiros 30 segundos depois de a tela abrir, mostra "Procurando a internet..." e o botão "Não esperar". Confere a situação a cada segundo e, se a data for confirmada, segue para a tela do aluno. Sem servidor configurado, pergunta logo. `GET /api/relogio` ganha `procurando`, verdadeiro se o endereço e o token passam na mesma conferência da rotina.
+- **Log:** sem a data confirmada, a mesma falha só é anotada de novo depois de 5 minutos.
+- **Trava entre o Flask e a rotina:** só um dos dois ajusta o relógio por vez. O registro do aluno não usa essa trava.
+- **Limite conhecido:** um registro perto da meia-noite, refeito depois dela com o relógio errado, pode ser recusado. Não acontece no almoço. Rever antes de usar a janta.
 
 ## Critérios de aceite
 
@@ -45,7 +48,7 @@ Com internet, ninguém precisa confirmar a data, e os almoços feitos com a hora
 
 ## Arquivos
 
-- Criar: testes
+- Criar: `terminal/refeitorio_terminal/correcao.py` e testes
 - Alterar: `terminal/refeitorio_terminal/sincronizar.py`, `relogio.py`, `services.py`, `rotas.py`, `static/relogio.js`, `templates/relogio.html`
 
 ## Fora deste spec

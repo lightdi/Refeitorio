@@ -43,7 +43,7 @@ Dois agentes nunca trabalham ao mesmo tempo no mesmo spec.
 
 **Quantos testes:** um por critério de aceite, mais no máximo dois de limite por critério, só onde houver risco de perder dado, vazar dado ou furar permissão. Casos parecidos vão num teste parametrizado. Não se testa ferramenta de desenvolvimento, texto de tela nem o que o Django já garante.
 
-**Quem roda os testes:** o codificador roda os do spec enquanto trabalha e a suíte completa uma vez, no fim. O revisor roda a completa, antes de ler o código.
+**Quem roda os testes:** o codificador roda os do spec enquanto trabalha e a suíte completa uma vez, no fim. O revisor roda a completa, antes de ler o código. A completa roda por `.claude/scripts/testar.sh servidor` ou `terminal`, em 4 partes e em cerca de um minuto.
 
 **Modelo:** o codificador usa Sonnet, em teste por 3 specs. Se houver mais reprovações do que antes, volta para `inherit`. O testador e o revisor ficam em `inherit`.
 

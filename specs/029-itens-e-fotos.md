@@ -20,6 +20,8 @@ O perfil Cardápio cadastra os itens e envia as fotos usadas nos cardápios. Ate
 - **Arquivo:** em `PASTA_FOTOS`, com o nome `<resumo>.jpg`, em que `resumo` é o SHA-256 do JPEG gravado. É gravado por inteiro antes de valer, e o provisório fica na mesma pasta.
 - Foto repetida que estava inativa volta a ficar ativa, sem mudar a descrição. Se o arquivo dela sumiu, é gravado de novo.
 - Foto menor não é aumentada. Transparência vira fundo branco. As cores são convertidas para sRGB antes de tirar o perfil, para a foto de celular não desbotar. Foto não é apagada, só inativada.
+- Se o sistema matar a leitura por memória ou tempo, a mensagem diz que a foto é pesada demais, e não que está corrompida.
+- O nome do item em NFC e em NFD é o mesmo.
 
 ## Critérios de aceite
 

@@ -6,7 +6,7 @@ import uuid
 from contextlib import closing, contextmanager
 from zoneinfo import ZoneInfo
 
-from . import banco
+from . import banco, relogio
 from .excecoes import AlunoDesconhecido, SemRegistroHoje, TurmaDesconhecida
 
 FORTALEZA = ZoneInfo("America/Fortaleza")
@@ -63,29 +63,39 @@ def listar_alunos(caminho, turma_id, agora):
 
 
 def registrar(caminho, matricula, agora):
-    """Quando retorna, o registro já está no disco."""
+    """Quando retorna, o registro já está no disco. `agora` é uma função."""
     with _gravar(caminho) as conexao:
+        momento = _ler_momento(agora)
         turma_id = _obter_turma_do_aluno(conexao, matricula)
         conexao.execute(
             "INSERT INTO registro (id, matricula, turma_id, data, refeicao, tipo, "
-            "vai_comer, registrado_em, enviado) VALUES (?, ?, ?, ?, ?, ?, 1, ?, 0) "
+            "vai_comer, registrado_em, enviado, boot_id, segundos_ligado) "
+            "VALUES (:id, :matricula, :turma_id, :data, :refeicao, :tipo, "
+            "1, :registrado_em, 0, :boot_id, :segundos_ligado) "
             "ON CONFLICT (data, refeicao, tipo, matricula) DO UPDATE SET "
-            "vai_comer = 1, registrado_em = excluded.registrado_em, enviado = 0",
-            (
-                str(uuid.uuid4()), matricula, turma_id, _data(agora), REFEICAO, TIPO,
-                _instante(agora),
-            ),
+            "vai_comer = 1, registrado_em = excluded.registrado_em, enviado = 0, "
+            "boot_id = excluded.boot_id, segundos_ligado = excluded.segundos_ligado",
+            momento | {
+                "id": str(uuid.uuid4()), "matricula": matricula, "turma_id": turma_id,
+                "refeicao": REFEICAO, "tipo": TIPO,
+            },
         )
 
 
 def desfazer(caminho, matricula, agora):
-    """Volta o aluno a pendente, no mesmo registro: ele pode já ter sido enviado."""
+    """Volta o aluno a pendente, no mesmo registro: ele pode já ter sido enviado.
+
+    `agora` é uma função.
+    """
     with _gravar(caminho) as conexao:
+        momento = _ler_momento(agora)
         _obter_turma_do_aluno(conexao, matricula)
         mudanca = conexao.execute(
-            "UPDATE registro SET vai_comer = 0, registrado_em = ?, enviado = 0 "
-            "WHERE data = ? AND refeicao = ? AND tipo = ? AND matricula = ?",
-            (_instante(agora), _data(agora), REFEICAO, TIPO, matricula),
+            "UPDATE registro SET vai_comer = 0, registrado_em = :registrado_em, "
+            "enviado = 0, boot_id = :boot_id, segundos_ligado = :segundos_ligado "
+            "WHERE data = :data AND refeicao = :refeicao AND tipo = :tipo "
+            "AND matricula = :matricula",
+            momento | {"refeicao": REFEICAO, "tipo": TIPO, "matricula": matricula},
         )
         if mudanca.rowcount == 0:
             raise SemRegistroHoje
@@ -169,8 +179,15 @@ def _data(agora):
     return agora.astimezone(FORTALEZA).date().isoformat()
 
 
-def _instante(agora):
-    return agora.astimezone(FORTALEZA).isoformat()
+def _ler_momento(agora):
+    """Só dentro de `_gravar`: assim a última mudança tem sempre a maior hora."""
+    instante = agora()
+    return {
+        "data": _data(instante),
+        "registrado_em": instante.astimezone(FORTALEZA).isoformat(),
+        "boot_id": relogio.ler_boot_id(),
+        "segundos_ligado": relogio.ler_tempo_ligado(),
+    }
 
 
 def _ordem_alfabetica(nome):

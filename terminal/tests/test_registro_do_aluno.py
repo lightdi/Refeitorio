@@ -239,7 +239,7 @@ def test_ca01_registrados_ficam_em_ordem_alfabetica_e_nao_de_chegada(cliente):
 
 
 def test_ca01_registrar_pela_funcao_grava_a_turma_do_aluno(caminho, services):
-    services.registrar(str(caminho), DA_OUTRA_TURMA, MEIO_DIA)
+    services.registrar(str(caminho), DA_OUTRA_TURMA, lambda: MEIO_DIA)
 
     registro = ler_um_registro(caminho)
     assert (registro["matricula"], registro["turma_id"]) == (DA_OUTRA_TURMA, 2)
@@ -299,12 +299,14 @@ def test_ca02_desfazer_volta_a_pendente_no_mesmo_registro(caminho, cliente, relo
 
 
 def test_ca02_registrar_depois_de_desfazer_usa_o_mesmo_registro(caminho, services):
-    services.registrar(str(caminho), ALMEIDA, MEIO_DIA)
+    services.registrar(str(caminho), ALMEIDA, lambda: MEIO_DIA)
     primeiro = ler_um_registro(caminho)
-    services.desfazer(str(caminho), ALMEIDA, MEIO_DIA + timedelta(minutes=1))
+    services.desfazer(
+        str(caminho), ALMEIDA, lambda: MEIO_DIA + timedelta(minutes=1)
+    )
     depois = MEIO_DIA + timedelta(minutes=2)
 
-    services.registrar(str(caminho), ALMEIDA, depois)
+    services.registrar(str(caminho), ALMEIDA, lambda: depois)
 
     registro = ler_um_registro(caminho)
     assert (registro["id"], registro["vai_comer"]) == (primeiro["id"], 1)
@@ -465,7 +467,7 @@ def test_ca05_banco_inacessivel_responde_503_nas_rotas_que_gravam(caminho, clien
     ids=["hora_em_utc", "hora_em_fortaleza"],
 )
 def test_ca06_23h30_grava_a_data_de_fortaleza(caminho, services, agora):
-    services.registrar(str(caminho), ALMEIDA, agora)
+    services.registrar(str(caminho), ALMEIDA, lambda: agora)
 
     registro = ler_um_registro(caminho)
     assert registro["data"] == HOJE
@@ -480,7 +482,7 @@ def test_ca06_lista_desfazer_e_cardapio_usam_a_data_de_fortaleza(
         itens='["Arroz"]',
     )
     relogio["agora"] = NOITE_EM_UTC
-    services.registrar(str(caminho), ALMEIDA, MEIO_DIA)
+    services.registrar(str(caminho), ALMEIDA, lambda: MEIO_DIA)
 
     assert (ALMEIDA, True) in situacoes(cliente)
     assert ler_json(cliente.get("/api/cardapio"))["itens"] == ["Arroz"]
@@ -772,9 +774,9 @@ def test_contrato_matricula_desconhecida_da_404(caminho, cliente, vai_comer):
 @pytest.mark.parametrize(
     "chamar",
     [
-        lambda s, c: s.registrar(c, "FICT9999", MEIO_DIA),
-        lambda s, c: s.desfazer(c, "FICT9999", MEIO_DIA),
-        lambda s, c: s.desfazer(c, ALMEIDA, MEIO_DIA),
+        lambda s, c: s.registrar(c, "FICT9999", lambda: MEIO_DIA),
+        lambda s, c: s.desfazer(c, "FICT9999", lambda: MEIO_DIA),
+        lambda s, c: s.desfazer(c, ALMEIDA, lambda: MEIO_DIA),
         lambda s, c: s.listar_alunos(c, 999, MEIO_DIA),
         lambda s, c: s.guardar_escolha(c, 999),
     ],

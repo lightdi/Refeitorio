@@ -3,6 +3,7 @@
 As funções novas são importadas dentro dos testes para cada critério falhar por si.
 """
 
+import unicodedata
 from itertools import product
 
 import pytest
@@ -13,7 +14,7 @@ from django.test.utils import CaptureQueriesContext
 from cadastros.excecoes import RegraDeCadastro
 from cadastros.models import Aluno, Curso, Importacao, Turma
 from cadastros.planilhas import LinhaAluno, PlanilhaInvalida, PlanilhaLida
-from cadastros.services import alterar_aluno
+from cadastros.services import alterar_aluno, incluir_aluno
 
 pytestmark = pytest.mark.django_db
 
@@ -684,3 +685,29 @@ def test_contrato_a_previa_nao_consulta_um_aluno_de_cada_vez(turma, outra):
         separados(previa)
 
     assert len(consultas) <= 5
+
+
+# Spec 021: acento escrito de dois jeitos
+
+
+@pytest.mark.parametrize("formas", [("NFC", "NFD"), ("NFD", "NFC")], ids="-".join)
+def test_spec021_acento_escrito_de_outro_jeito_nao_e_mudanca(curso, usuario, formas):
+    from cadastros.services import salvar_turma
+
+    do_cadastro, da_planilha = (
+        lambda texto, forma=forma: unicodedata.normalize(forma, texto) for forma in formas
+    )
+    turma = salvar_turma(
+        curso=curso, nome=do_cadastro("Período Único"), ordem=1, ativa=True
+    )
+    incluir_aluno(matricula="0001", nome=do_cadastro("Aluna Exemplo Nóbrega"), turma=turma)
+    antes = retrato()
+    lida = planilha(
+        ("0001", da_planilha("Aluna Exemplo Nóbrega")),
+        turma=da_planilha("PERÍODO ÚNICO"),
+    )
+
+    assert separados(previa_de(turma, lida)) == {"sem_mudanca": ["0001"]}
+    importar(turma, lida, usuario)
+
+    assert retrato() == antes

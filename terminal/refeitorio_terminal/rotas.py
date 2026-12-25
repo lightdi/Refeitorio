@@ -19,6 +19,7 @@ SITUACOES = {
     excecoes.DataNaoPodeSerConfirmada: 409,
     excecoes.DataForaDosLimites: 409,
     excecoes.VoltaPrecisaConfirmar: 409,
+    excecoes.ParadaPrecisaConfirmar: 409,
     excecoes.AparelhoNaoReconhecido: 503,
     excecoes.AjusteFalhou: 503,
 }
@@ -82,19 +83,18 @@ def ver_relogio():
 
 @rotas.post("/api/relogio/confirmar")
 def confirmar_relogio():
-    _ler_corpo()
-    relogio.confirmar(_caminho(), agora())
+    relogio.confirmar(_caminho(), agora(), _ler_confirmacao("confirmar_parada"))
     return ver_relogio()
 
 
 @rotas.post("/api/relogio/ajustar")
 def ajustar_relogio():
     nova = _ler_campo("nova", str)
-    confirmar_volta = (
-        "confirmar_volta" in _ler_corpo() and _ler_campo("confirmar_volta", bool)
-    )
+    confirmacoes = {
+        nome: _ler_confirmacao(nome) for nome in ("confirmar_volta", "confirmar_parada")
+    }
     comando = current_app.config["TERMINAL_AJUSTAR_RELOGIO"]
-    relogio.ajustar(_caminho(), nova, agora(), comando, confirmar_volta)
+    relogio.ajustar(_caminho(), nova, agora(), comando, **confirmacoes)
     return ver_relogio()
 
 
@@ -125,7 +125,8 @@ def mudar_registro():
     vai_comer = _ler_campo("vai_comer", bool)
     relogio.exigir_confirmado(_caminho())
     mudar = services.registrar if vai_comer else services.desfazer
-    mudar(_caminho(), matricula, agora())
+    # A função, e não a hora: ela é lida só depois da trava do banco.
+    mudar(_caminho(), matricula, agora)
     return {"matricula": matricula, "registrado": vai_comer}
 
 
@@ -178,6 +179,11 @@ def _ler_corpo():
     if not isinstance(corpo, dict):
         raise excecoes.PedidoInvalido
     return corpo
+
+
+def _ler_confirmacao(nome):
+    """Campo opcional: sem ele, não está confirmado."""
+    return nome in _ler_corpo() and _ler_campo(nome, bool)
 
 
 def _ler_campo(nome, tipo):

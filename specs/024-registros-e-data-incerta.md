@@ -16,6 +16,10 @@ Prepara o banco local para a sincronização e completa a data ao ligar com as d
 - Índice dos registros não enviados. Tabela `registro_incerto`, com os mesmos campos.
 - **Muda o spec 018:** ao voltar a data com confirmação, os registros não enviados que ficaram à frente vão para `registro_incerto`, na mesma transação da confirmação, com `id`, data e hora como estavam. Os já enviados ficam onde estão.
 - **Muda o spec 018:** uma data além dos 120 dias, até 5 anos depois da data fixa ou do último uso, o que for maior, deixa de ser recusada. Responde 409 com `precisa_confirmar: true`, `motivo: "parada_longa"` e `ate`, e é aceita com `confirmar_parada: true`. Ao voltar, o `motivo` é `volta`. "Está certo" segue o mesmo caminho.
+- Na parada longa, `ate` é a data mínima, como na volta. Em `GET /api/relogio`, `pode_confirmar` é verdadeiro até o limite de 5 anos, e `maxima` continua nos 120 dias, contando também o que foi para `registro_incerto`.
+- **Colunas:** `boot_id` e `segundos_ligado`, nas duas tabelas, nulas em registro antigo e trocadas a cada mudança do registro. Em `registro_incerto`, só o `id` é único.
+- **Funções:** `services.registrar` e `desfazer` recebem `agora` como função, chamada depois da trava, e o dia sai dessa leitura. `relogio.ler_tempo_ligado()`. `confirmar(caminho, agora, confirmar_parada=False)` e `ajustar(..., confirmar_volta=False, confirmar_parada=False)`. Uma confirmação não vale pela outra, e tipo errado dá 400.
+- O preparo do banco trava a escrita antes de conferir as colunas, porque o Flask e a rotina do 025 abrem o banco ao mesmo tempo.
 
 ## Critérios de aceite
 

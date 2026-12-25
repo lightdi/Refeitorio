@@ -14,6 +14,8 @@ FORTALEZA = ZoneInfo("America/Fortaleza")
 REFEICAO = "almoco"
 TIPO = "presenca"
 CHAVE_ESCOLHA = "ultima_turma"
+# Em segundos ligados: com mais que isto entre dois toques, já é o almoço de outro dia.
+MESMO_ALMOCO = 12 * 60 * 60
 
 
 def listar_turmas(caminho):
@@ -64,41 +66,73 @@ def listar_alunos(caminho, turma_id, agora):
 
 def registrar(caminho, matricula, agora):
     """Quando retorna, o registro já está no disco. `agora` é uma função."""
-    with _gravar(caminho) as conexao:
-        momento = _ler_momento(agora)
-        turma_id = _obter_turma_do_aluno(conexao, matricula)
-        conexao.execute(
-            "INSERT INTO registro (id, matricula, turma_id, data, refeicao, tipo, "
-            "vai_comer, registrado_em, enviado, boot_id, segundos_ligado) "
-            "VALUES (:id, :matricula, :turma_id, :data, :refeicao, :tipo, "
-            "1, :registrado_em, 0, :boot_id, :segundos_ligado) "
-            "ON CONFLICT (data, refeicao, tipo, matricula) DO UPDATE SET "
-            "vai_comer = 1, registrado_em = excluded.registrado_em, enviado = 0, "
-            "boot_id = excluded.boot_id, segundos_ligado = excluded.segundos_ligado",
-            momento | {
-                "id": str(uuid.uuid4()), "matricula": matricula, "turma_id": turma_id,
-                "refeicao": REFEICAO, "tipo": TIPO,
-            },
-        )
+    _mudar_registro(caminho, matricula, agora, vai_comer=True)
 
 
 def desfazer(caminho, matricula, agora):
-    """Volta o aluno a pendente, no mesmo registro: ele pode já ter sido enviado.
+    """Volta o aluno a pendente, sem apagar: o registro pode já ter sido enviado.
 
     `agora` é uma função.
     """
+    _mudar_registro(caminho, matricula, agora, vai_comer=False)
+
+
+def _mudar_registro(caminho, matricula, agora, vai_comer):
     with _gravar(caminho) as conexao:
-        momento = _ler_momento(agora)
-        _obter_turma_do_aluno(conexao, matricula)
-        mudanca = conexao.execute(
-            "UPDATE registro SET vai_comer = 0, registrado_em = :registrado_em, "
-            "enviado = 0, boot_id = :boot_id, segundos_ligado = :segundos_ligado "
+        novo = _ler_momento(agora) | {
+            "id": str(uuid.uuid4()),
+            "matricula": matricula,
+            "turma_id": _obter_turma_do_aluno(conexao, matricula),
+            "refeicao": REFEICAO,
+            "tipo": TIPO,
+            "vai_comer": int(vai_comer),
+        }
+        antigo = conexao.execute(
+            "SELECT id, registrado_em, boot_id, segundos_ligado FROM registro "
             "WHERE data = :data AND refeicao = :refeicao AND tipo = :tipo "
             "AND matricula = :matricula",
-            momento | {"refeicao": REFEICAO, "tipo": TIPO, "matricula": matricula},
-        )
-        if mudanca.rowcount == 0:
+            novo,
+        ).fetchone()
+        if antigo:
+            _substituir(conexao, novo, *antigo)
+        elif not vai_comer:
             raise SemRegistroHoje
+        else:
+            _inserir(conexao, novo)
+
+
+def _substituir(conexao, novo, id_antigo, registrado_em, boot_id, segundos_ligado):
+    """Muda a mesma linha, ou a troca por outra se ela pode ser de outro dia."""
+    novo["registrado_em"] = relogio.nao_voltar(
+        relogio.ler_instante(novo["registrado_em"]), relogio.ler_instante(registrado_em)
+    ).isoformat()
+    desta_ligada = (
+        boot_id is not None and boot_id == novo["boot_id"] and segundos_ligado is not None
+    )
+    if desta_ligada and novo["segundos_ligado"] - segundos_ligado < MESMO_ALMOCO:
+        conexao.execute(
+            "UPDATE registro SET vai_comer = :vai_comer, registrado_em = :registrado_em, "
+            "enviado = 0, boot_id = :boot_id, segundos_ligado = :segundos_ligado "
+            "WHERE id = :id",
+            novo | {"id": id_antigo},
+        )
+        return
+    # Com o relógio errado, o antigo pode ser de ontem, e o servidor recusaria o `id`
+    # dele em outro dia. O desta ligada ainda volta ao dia certo pela correção.
+    if desta_ligada:
+        relogio.separar(conexao, [id_antigo])
+    conexao.execute("DELETE FROM registro WHERE id = ?", (id_antigo,))
+    _inserir(conexao, novo)
+
+
+def _inserir(conexao, novo):
+    conexao.execute(
+        "INSERT INTO registro (id, matricula, turma_id, data, refeicao, tipo, "
+        "vai_comer, registrado_em, enviado, boot_id, segundos_ligado) "
+        "VALUES (:id, :matricula, :turma_id, :data, :refeicao, :tipo, "
+        ":vai_comer, :registrado_em, 0, :boot_id, :segundos_ligado)",
+        novo,
+    )
 
 
 def cardapio_do_dia(caminho, agora):

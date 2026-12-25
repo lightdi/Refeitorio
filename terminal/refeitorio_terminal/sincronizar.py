@@ -5,6 +5,7 @@ nunca fica aberto durante a rede, para o aluno não esperar.
 """
 
 import hashlib
+import json
 import logging
 import os
 import socket
@@ -17,8 +18,9 @@ from datetime import datetime, timedelta
 from itertools import islice
 from pathlib import Path
 
-from . import fotos, ler_ambiente, pacote
+from . import correcao, fotos, ler_ambiente, pacote, relogio
 from .banco import FUSO
+from .excecoes import AjusteFalhou
 from .rede import ConfiguracaoInvalida, Falha, Servidor
 from .relogio import CHAVE_SINCRONIZACAO, DATA_FIXA
 
@@ -26,9 +28,11 @@ from .relogio import CHAVE_SINCRONIZACAO, DATA_FIXA
 PRAZO_DA_REDE = 10
 PRAZO_DO_CICLO = 60  # sem contar as fotos
 INTERVALO = 300
+INTERVALO_SEM_DATA = 5  # até a data ser confirmada nesta ligada
 ESPERA_DO_REGISTRO = 10
 
 ROTA = "/api/v1/sincronizar"
+ROTA_DA_HORA = "/api/v1/hora"
 TAMANHO_DO_LOTE = 500
 DIAS_GUARDADOS = 30
 ULTIMO_ANO = 2100
@@ -61,13 +65,19 @@ log = logging.getLogger(__name__)
 # --- Um ciclo ------------------------------------------------------------
 
 
-def sincronizar(configuracao):
+def sincronizar(configuracao, mesmo_sem_pendentes=True):
     """Faz um ciclo. Devolve se o servidor respondeu e tudo foi gravado."""
     try:
         servidor = _ler_servidor(configuracao)
         caminho = configuracao["TERMINAL_BANCO"]
         _preparar(caminho)
-        _trocar_com_o_servidor(servidor, caminho)
+        ligou_em = _descobrir_quando_ligou(servidor)
+        _acertar_relogio(caminho, ligou_em, configuracao["TERMINAL_AJUSTAR_RELOGIO"])
+        # Aqui também corrige o que foi registrado durante o ajuste.
+        lote, versao = _ler_lote(caminho, set(), ligou_em)
+        if not lote and not mesmo_sem_pendentes:
+            return True
+        _trocar_com_o_servidor(servidor, caminho, ligou_em, lote, versao)
         nomes = _ler_nomes_das_fotos(caminho)
         fotos.atualizar(servidor, nomes, configuracao["TERMINAL_FOTOS"], PRAZO_DA_REDE)
         return True
@@ -86,12 +96,55 @@ def _ler_servidor(configuracao):
     return Servidor(configuracao["TERMINAL_SERVIDOR_URL"], configuracao["TERMINAL_TOKEN"])
 
 
-def _trocar_com_o_servidor(servidor, caminho):
+def _descobrir_quando_ligou(servidor):
+    """A hora certa em que o aparelho ligou, que não depende do relógio."""
+    pediu = relogio.ler_tempo_ligado()
+    conteudo = servidor.baixar(ROTA_DA_HORA, PRAZO_DA_REDE)
+    recebeu = relogio.ler_tempo_ligado()
+    if recebeu - pediu > PRAZO_DA_REDE:
+        raise Falha("a hora do servidor demorou demais para chegar")
+    try:
+        instante = _ler_hora(json.loads(conteudo)["agora"])
+    except (ValueError, RecursionError, TypeError, KeyError):
+        instante = None
+    if instante is None:
+        raise Falha("a hora do servidor não veio ou não pode estar certa")
+    # Não se sabe em que ponto do pedido ela foi lida: o meio é o menor erro.
+    return instante - timedelta(seconds=(pediu + recebeu) / 2)
+
+
+def _hora_certa(ligou_em):
+    return ligou_em + timedelta(seconds=relogio.ler_tempo_ligado())
+
+
+def _corrigir(conexao, ligou_em):
+    correcao.corrigir(conexao, relogio.ler_boot_id(), ligou_em, _hora_certa(ligou_em))
+
+
+def _acertar_relogio(caminho, ligou_em, comando):
+    """Ajusta o relógio, se preciso, e confirma a data. Sem isso, o envio segue igual."""
+    # Antes do ajuste: se a energia cair no meio, a próxima ligada não corrige mais.
+    with _gravar(caminho) as conexao:
+        _corrigir(conexao, ligou_em)
+    with relogio.vez_de_mudar(caminho):
+        antes, certa = datetime.now(FUSO), _hora_certa(ligou_em)
+        if abs(antes - certa) > correcao.FOLGA:
+            # Somar meio minuto e cortar dá o minuto mais próximo.
+            nova = f"{certa + timedelta(seconds=30):%Y-%m-%dT%H:%M}"
+            try:
+                relogio.chamar_script(comando, nova)
+            except AjusteFalhou:
+                return  # já está no log, e o próximo ciclo tenta de novo
+            log.warning("Relógio ajustado de %s para %s.", antes.isoformat(), nova)
+        with _gravar(caminho) as conexao:
+            relogio.confirmar_pelo_servidor(conexao, _hora_certa(ligou_em))
+
+
+def _trocar_com_o_servidor(servidor, caminho, ligou_em, lote, versao):
     """Repete os lotes até acabar. Sem nada a enviar, ainda pergunta pelos dados."""
     fim = time.monotonic() + PRAZO_DO_CICLO
     # Cada registro vai uma vez por ciclo, mesmo que mude ou fique sem resposta.
     tentados = set()
-    lote, versao = _ler_lote(caminho, tentados)
     while True:
         resta = fim - time.monotonic()
         if resta <= 0:
@@ -102,15 +155,19 @@ def _trocar_com_o_servidor(servidor, caminho):
         _gravar_resultado(caminho, lote, resposta, instante)
         _receber_pacote(caminho, resposta)
         tentados.update(registro["id"] for registro in lote)
-        lote, versao = _ler_lote(caminho, tentados)
+        lote, versao = _ler_lote(caminho, tentados, ligou_em)
         if not lote:
             return
 
 
-def _ler_lote(caminho, tentados):
-    """Os mais antigos ainda não tentados, no formato da API, e a versão dos dados."""
+def _ler_lote(caminho, tentados, ligou_em):
+    """Os mais antigos ainda não tentados, no formato da API, e a versão dos dados.
+
+    Corrige na mesma transação: nada registrado antes dela sai com a hora errada.
+    """
     hoje = datetime.now(FUSO).date().isoformat()
-    with _abrir(caminho) as conexao:
+    with _gravar(caminho) as conexao:
+        _corrigir(conexao, ligou_em)
         conexao.row_factory = sqlite3.Row
         linhas = (
             dict(linha)
@@ -291,10 +348,15 @@ def principal():
         log.error("Já há uma rotina de sincronização para este banco.")
         sys.exit(1)
     with trava:
+        proximo_envio = time.monotonic()
         while True:
             # Antes do ciclo: o que for registrado durante ele conta como novo.
             conhecidos = _ler_pendentes(caminho)
-            deu_certo = sincronizar(configuracao)
+            # Sem a data confirmada, os ciclos são muitos, e quase todos só pedem a hora.
+            na_vez = time.monotonic() >= proximo_envio
+            deu_certo = sincronizar(configuracao, mesmo_sem_pendentes=na_vez)
+            if na_vez and deu_certo:
+                proximo_envio = time.monotonic() + INTERVALO
             _esperar_a_vez(caminho, conhecidos, deu_certo)
 
 
@@ -316,6 +378,9 @@ def _travar(caminho):
 
 def _esperar_a_vez(caminho, conhecidos, deu_certo):
     """Volta no próximo intervalo, ou logo depois de um registro novo."""
+    if not _data_confirmada(caminho):
+        time.sleep(INTERVALO_SEM_DATA)
+        return
     fim = time.monotonic() + INTERVALO
     # Depois de uma falha, registro novo não antecipa nada.
     passo = ESPERA_DO_REGISTRO if deu_certo else INTERVALO
@@ -323,6 +388,14 @@ def _esperar_a_vez(caminho, conhecidos, deu_certo):
         time.sleep(min(passo, resta))
         if deu_certo and _ler_pendentes(caminho) - conhecidos:
             return
+
+
+def _data_confirmada(caminho):
+    try:
+        with _abrir(caminho) as conexao:
+            return relogio.confirmado_em(conexao, relogio.ler_boot_id())
+    except Exception:
+        return False  # o ciclo é que avisa
 
 
 def _ler_pendentes(caminho):

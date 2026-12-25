@@ -7,6 +7,7 @@ import errno
 import http.client
 import json
 import os
+import random
 import signal
 import socket
 import subprocess
@@ -91,10 +92,27 @@ def abrir_processo(tmp_path):
         processo.wait(timeout=PRAZO)
 
 
+FAIXA_DO_SISTEMA = Path("/proc/sys/net/ipv4/ip_local_port_range")
+_reservas = []  # abertas até o processo de teste terminar
+
+
 def porta_livre():
-    with socket.socket() as soquete:
-        soquete.bind(("127.0.0.1", 0))
-        return soquete.getsockname()[1]
+    """Porta que nem o sistema nem outro processo de teste vão pegar antes do uso."""
+    primeira, ultima = map(int, FAIXA_DO_SISTEMA.read_text().split())
+    fora_da_faixa = [*range(10_000, primeira), *range(ultima + 1, 65_536)]
+    for porta in random.sample(fora_da_faixa, len(fora_da_faixa)):
+        # Nome sem arquivo, do Linux: só um processo o tem, e some junto com ele.
+        reserva = socket.socket(socket.AF_UNIX)
+        try:
+            reserva.bind(f"\0refeitorio-teste-porta-{porta}")
+            with socket.socket() as soquete:
+                soquete.bind(("127.0.0.1", porta))
+        except OSError:
+            reserva.close()
+            continue
+        _reservas.append(reserva)
+        return porta
+    pytest.fail("Nenhuma porta livre fora da faixa do sistema")
 
 
 def aceita_conexao(endereco, porta):

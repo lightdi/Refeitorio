@@ -71,6 +71,7 @@ class ServidorFalso:
         self.sempre = None
         self.pedidos = []
         self.erros = []
+        self._mortes = 0
         self.registros = {}
         self.chegadas = Counter()
         self.soltar = threading.Event()
@@ -177,10 +178,30 @@ class ServidorFalso:
             "dados": self.dados if mudou else None,
         }
 
+    def anunciar_morte(self):
+        """O teste vai matar uma rotina: ela pode deixar um pedido pela metade."""
+        with self._trava:
+            self._mortes += 1
+
+    def _anotar_incompleto(self):
+        # Cada rotina faz um pedido por vez: cada morte explica só um incompleto.
+        with self._trava:
+            if self._mortes:
+                self._mortes -= 1
+            else:
+                self.erros.append("pedido incompleto, e nenhuma rotina foi morta")
+
     def _atender(self, pedido):
-        tamanho = int(pedido.headers.get("Content-Length") or 0)
-        bruto = pedido.rfile.read(tamanho)
         try:
+            tamanho = int(pedido.headers.get("Content-Length") or 0)
+            try:
+                bruto = pedido.rfile.read(tamanho)
+            except ConnectionError:
+                bruto = b""
+            if len(bruto) < tamanho:
+                # Não chegou inteiro: um servidor de verdade também não o processa.
+                pedido.close_connection = True
+                return self._anotar_incompleto()
             corpo = json.loads(bruto) if bruto else None
             anotado = {
                 "metodo": pedido.command, "rota": pedido.path, "corpo": corpo,

@@ -1,0 +1,19 @@
+{% extends "formulario.html" %}
+{% block conteudo %}
+{{ block.super }}
+{% if terminal %}
+<section class="card"><div class="card-body d-flex flex-column align-items-start gap-3">
+  <h2>Token</h2>
+  <p class="m-0">{% if terminal.resumo_do_token %}Este terminal tem um token.{% else %}Este terminal está sem token e não sincroniza.{% endif %}</p>
+  {% if not terminal.ativo %}<p class="m-0">Para gerar um token, ative o terminal antes.</p>{% endif %}
+  {% if terminal.resumo_do_token %}
+  <div class="d-flex flex-column align-items-start gap-2">
+    {% if terminal.ativo %}{% include "refeicoes/confirmar.html" with rota="gerar_token" acao="Gerar outro token" confirmar="Sim, gerar outro" %}{% endif %}
+    {% include "refeicoes/confirmar.html" with rota="revogar_token" acao="Revogar token" confirmar="Sim, revogar" %}
+  </div>
+  {% elif terminal.ativo %}
+  <form method="post" action="{% url 'gerar_token' terminal.pk %}">{% csrf_token %}<button class="btn btn-secondary">Gerar token</button></form>
+  {% endif %}
+</div></section>
+{% endif %}
+{% endblock %}

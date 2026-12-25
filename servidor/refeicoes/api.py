@@ -1,4 +1,4 @@
-"""API dos terminais: só o HTTP e o JSON. As regras ficam em `services.py`."""
+"""API dos terminais: só o HTTP e o JSON. As regras ficam em `services.py` e `pacote.py`."""
 
 import json
 import logging
@@ -6,10 +6,12 @@ import traceback
 from functools import wraps
 
 from django.core.exceptions import RequestDataTooBig
-from django.http import JsonResponse
+from django.http import Http404, HttpResponseBase, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
+from cardapios.views import entregar_foto
+from refeicoes.pacote import dados_para_o_terminal
 from refeicoes.services import receber_registros, terminal_do_token
 
 logger = logging.getLogger(__name__)
@@ -31,13 +33,15 @@ def _erro(status, mensagem):
 def rota(metodo):
     """Exige o token e o método. A função recebe também o terminal dono do token.
 
+    Ela devolve o conteúdo do JSON, ou a resposta pronta se não for JSON.
+
     Todo erro vira JSON aqui, então a página de erro do Django nunca mostra o token.
     """
 
     def decorar(funcao):
         @csrf_exempt
         @wraps(funcao)
-        def atender(request):
+        def atender(request, **do_endereco):
             try:
                 terminal = terminal_do_token(_token(request))
                 if terminal is None:
@@ -46,7 +50,12 @@ def rota(metodo):
                     resposta = _erro(405, "metodo nao permitido")
                     resposta["Allow"] = metodo
                     return resposta
-                return JsonResponse(funcao(request, terminal))
+                resposta = funcao(request, terminal, **do_endereco)
+                if isinstance(resposta, HttpResponseBase):
+                    return resposta
+                return JsonResponse(resposta)
+            except Http404:
+                return _erro(404, "nao encontrado")
             except ErroDaApi as erro:
                 return _erro(erro.status, str(erro))
             except Exception as erro:  # noqa: BLE001
@@ -77,14 +86,30 @@ def hora(request, terminal):
 
 @rota("POST")
 def sincronizar(request, terminal):
-    aceitos, recusados = receber_registros(terminal, _ler_registros(request))
+    versao_enviada, registros = _ler_envio(request)
+    aceitos, recusados = receber_registros(terminal, registros)
+    versao, dados = _dados_ou_nada(versao_enviada)
     return {
         "agora": _agora(),
         "aceitos": aceitos,
         "recusados": recusados,
-        "versao_dados": None,
-        "dados": None,
+        "versao_dados": versao,
+        "dados": dados,
     }
+
+
+def _dados_ou_nada(versao_enviada):
+    """Os registros já estão gravados: uma falha aqui não pode virar erro na resposta."""
+    try:
+        return dados_para_o_terminal(versao_enviada)
+    except Exception as erro:  # noqa: BLE001
+        _anotar(erro)
+        return versao_enviada if isinstance(versao_enviada, str) else None, None
+
+
+@rota("GET")
+def foto(request, terminal, resumo):
+    return entregar_foto(resumo)
 
 
 @csrf_exempt
@@ -96,7 +121,8 @@ def _agora():
     return timezone.localtime().isoformat()
 
 
-def _ler_registros(request):
+def _ler_envio(request):
+    """A versão dos dados, sem conferir, e a lista de registros."""
     if request.content_type != "application/json":
         raise ErroDaApi(415, "envie application/json")
     try:
@@ -115,7 +141,7 @@ def _ler_registros(request):
         raise ErroDaApi(400, "formato invalido")
     if len(registros) > REGISTROS_POR_ENVIO:
         raise ErroDaApi(413, "mais de 500 registros")
-    return registros
+    return envio.get("versao_dados"), registros
 
 
 def _recusar_constante(nome):

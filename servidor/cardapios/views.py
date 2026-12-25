@@ -126,7 +126,11 @@ def foto(request, pk):
 
 @login_required
 def arquivo_da_foto(request, resumo):
-    """Também a inativa, que continua nos cardápios antigos."""
+    return entregar_foto(resumo)
+
+
+def entregar_foto(resumo):
+    """Também a inativa, que continua nos cardápios antigos. A API dos terminais a usa."""
     objeto = get_object_or_404(Foto, resumo=resumo)
     try:
         arquivo = open(Path(settings.MEDIA_ROOT) / objeto.arquivo.name, "rb")

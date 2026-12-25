@@ -12,6 +12,7 @@ Prova, com as duas aplicações no ar, que nada se perde nem se repete. Atende a
 ## Contrato
 
 - Um roteiro repetível sobe o servidor pelo Compose e dois terminais, Sede e São Gonçalo, com dados fictícios, corta a rede e encerra processos no meio.
+- Antes do roteiro, cobre com teste as lacunas da revisão do 030: CSRF nos formulários de salvar e de copiar, semana mostrada depois de copiar, `dia` fora da semana, trava da semana de origem e inclusão de item sem JavaScript.
 - Fica fora do Docker de produção e nunca roda contra banco em uso.
 
 ## Critérios de aceite

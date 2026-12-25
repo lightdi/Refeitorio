@@ -1,8 +1,10 @@
 """Menu da área administrativa. Cada tela nova acrescenta aqui o seu item."""
 
+from collections.abc import Callable
 from typing import NamedTuple
 
 from contas.perfis import ALUNOS, CARDAPIO, tem_perfil
+from refeicoes.sem_data import ha_pendencia
 
 
 class ItemDoMenu(NamedTuple):
@@ -12,14 +14,18 @@ class ItemDoMenu(NamedTuple):
     perfis: tuple[str, ...] | None
     # Outros endereços da mesma tela, que também destacam o item.
     outras_urls: tuple[str, ...] = ()
+    # Se houver, o item só aparece quando ela responde sim. Só roda para quem tem o perfil.
+    aparece_se: Callable[[], bool] | None = None
 
 
 MENU = [
     ItemDoMenu("Painel", "/", None),
-    ItemDoMenu("Itens do cardápio", "/cardapio/itens/", (CARDAPIO,)),
-    ItemDoMenu("Fotos do cardápio", "/cardapio/fotos/", (CARDAPIO,)),
+    ItemDoMenu("Cardápio", "/cardapio/", (CARDAPIO,)),
     ItemDoMenu("Alunos", "/alunos/", (ALUNOS,)),
     ItemDoMenu("Cursos e turmas", "/cursos/", (ALUNOS,), ("/turmas/",)),
+    ItemDoMenu(
+        "Almoços sem data", "/almocos-sem-data/", (ALUNOS,), aparece_se=ha_pendencia
+    ),
     ItemDoMenu("Refeitórios", "/refeitorios/", ()),
     ItemDoMenu("Usuários", "/usuarios/", ()),
     ItemDoMenu("Terminais", "/terminais/", ()),
@@ -33,7 +39,8 @@ def itens_do_menu(usuario):
     return [
         item
         for item in MENU
-        if item.perfis is None or tem_perfil(usuario, *item.perfis)
+        if (item.perfis is None or tem_perfil(usuario, *item.perfis))
+        and (item.aparece_se is None or item.aparece_se())
     ]
 
 

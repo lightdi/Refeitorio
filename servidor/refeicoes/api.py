@@ -12,7 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from cardapios.views import entregar_foto
 from refeicoes.pacote import dados_para_o_terminal
-from refeicoes.services import receber_registros, terminal_do_token
+from refeicoes.services import TokenNaoVale, receber_registros, terminal_do_token
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ def rota(metodo):
             try:
                 terminal = terminal_do_token(_token(request))
                 if terminal is None:
-                    return _erro(401, "token ausente ou invalido")
+                    raise TokenNaoVale
                 if request.method != metodo:
                     resposta = _erro(405, "metodo nao permitido")
                     resposta["Allow"] = metodo
@@ -54,6 +54,8 @@ def rota(metodo):
                 if isinstance(resposta, HttpResponseBase):
                     return resposta
                 return JsonResponse(resposta)
+            except TokenNaoVale:
+                return _erro(401, "token ausente ou invalido")
             except Http404:
                 return _erro(404, "nao encontrado")
             except ErroDaApi as erro:

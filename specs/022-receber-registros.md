@@ -31,6 +31,8 @@ O servidor recebe os almoços de cada terminal, sem duplicar nem perder. Atende 
 - `id` ausente ou que não é UUID recusa só aquele registro. Endereços sem barra no fim. `Content-Type` errado dá 415.
 - **Motivos:** `matricula desconhecida`, `turma desconhecida`, `valor invalido`, `data diferente do dia do registro`, `id ja usado`, `registro incerto ja resolvido`.
 - Nenhum nome, matrícula ou token vai para log em produção (`DEPURAR=0`).
+- **Token conferido de novo depois da trava do terminal:** se ele foi revogado, trocado ou o terminal inativado durante o envio, responde 401 e nada é gravado. O refeitório que vale é o do terminal já travado.
+- **`id` que está em `Registro` e também como incerto,** e depois chega com data certa em outro dia: é recusado com `id ja usado`. Nada se perde, porque os dois continuam guardados, e o incerto se resolve no 028.
 
 ## Critérios de aceite
 

@@ -157,3 +157,7 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 - **Antes da fase 5:** cookies seguros, HSTS e `Cache-Control: no-store` nas páginas com dados, para o botão Voltar não mostrar nada depois de sair.
 - **Antes da fase 5:** prazo curto de conexão com o banco. Com ele travado, `/saude/` demora cerca de 30 segundos e devolve 500 em vez de 503.
 - **Antes da fase 5:** limite de tentativas ao entrar. O sistema ficará na internet com dados de menores.
+- **Antes da fase 5:** limite de tamanho de envio no Caddy, cerca de 11 MB, para uma foto ou planilha gigante nem chegar ao Django.
+- **Antes da fase 5:** três fotos feitas para travar ocupam os três processos do servidor por até 15 segundos. Só o perfil Cardápio consegue enviar.
+- **Fase 5:** um terminal revogado para de sincronizar, mas continua com os nomes dos alunos. Quem recolhe o aparelho precisa apagar o banco e as fotos.
+- **Depois do piloto:** enviar uma foto nova a partir do cardápio leva à lista de fotos. Voltar direto ao dia evita um passo.

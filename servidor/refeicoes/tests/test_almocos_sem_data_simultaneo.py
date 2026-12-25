@@ -275,6 +275,32 @@ def resultados_de(guardado):
     return RegistroIncerto.objects.get(pk=guardado.pk).resultado
 
 
+def test_ca02_id_gravado_em_outro_dia_durante_a_confirmacao_vira_repetido(
+    cliente, terminal, turma  # noqa: F811
+):
+    """O `id` existe em `Registro` depois da gravação, mas não foi ela que o criou.
+
+    A API não chega aqui, porque espera a trava do incerto. O teste grava direto no banco.
+    """
+    alunos = alunos_ficticios(turma, 3)
+    guardados = guardar_grupo(alunos, terminal)
+    segundo = pedir(cliente, o_grupo(cliente), CERTO)
+    outro_dia = no_dia(CERTO - UM_DIA, ERRADO)
+
+    resposta = durante(
+        lambda: gravado(alunos[0], terminal, outro_dia, id=guardados[0].pk),
+        lambda: confirmar(cliente, segundo),
+    )
+
+    assert deu_certo(resposta)
+    assert {2, 1} <= contagens(mensagem(resposta))
+    assert resultados() == {
+        g.pk: "aceito" if n else "repetido" for n, g in enumerate(guardados)
+    }
+    assert Registro.objects.get(aluno=alunos[0]).registrado_em == outro_dia
+    assert Registro.objects.filter(data=CERTO).count() == 2
+
+
 def test_ca02_grava_na_ordem_da_chave_como_o_022(
     cliente, terminal, outro_terminal, turma  # noqa: F811
 ):

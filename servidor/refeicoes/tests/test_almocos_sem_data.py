@@ -1008,6 +1008,55 @@ def test_contrato_incerto_que_o_terminal_corrigiu_depois_de_abrir_nao_muda(
     assert Registro.objects.count() == (2 if dia else 1)
 
 
+def avisos(resposta):
+    return [escrito for nivel, escrito in mensagens(resposta) if nivel == "warning"]
+
+
+@pytest.mark.parametrize("dia", [CERTO, None], ids=["informar", "descartar"])
+@pytest.mark.parametrize("quem_mudou", ["outra-pessoa", "terminal"])
+@pytest.mark.parametrize("quantos", [1, 2])
+def test_contrato_avisa_quantos_dos_vistos_ficaram_de_fora(
+    cliente, terminal, turma, dia, quem_mudou, quantos
+):
+    alunos = alunos_ficticios(turma, 9)
+    mudam = guardar_grupo(alunos[:quantos], terminal)
+    if quem_mudou == "outra-pessoa":  # abriu a tela quando só havia estes
+        outra = cliente_de(pessoa("segunda.pessoa", "Alunos"))
+        da_outra = pedir(outra, o_grupo(outra), None)
+    guardar_grupo(alunos[quantos:], terminal)
+    segundo = pedir(cliente, o_grupo(cliente), dia)
+    if quem_mudou == "outra-pessoa":
+        assert deu_certo(confirmar(outra, da_outra))
+    else:
+        lote = [
+            registro(g.aluno, no_dia(CERTO - UM_DIA, ERRADO), id=str(g.pk)) for g in mudam
+        ]
+        conferir(enviar(*lote), aceitos=lote)
+
+    resposta = confirmar(cliente, segundo)
+
+    assert deu_certo(resposta)
+    assert 9 - quantos in contagens(mensagem(resposta))
+    assert [contagens(aviso) for aviso in avisos(resposta)] == [{quantos}]
+
+
+@pytest.mark.parametrize("dia", [CERTO, None], ids=["informar", "descartar"])
+def test_contrato_nao_avisa_se_tudo_o_que_a_pessoa_viu_foi_resolvido(
+    cliente, terminal, turma, dia
+):
+    """Repetido também foi resolvido, e o que chegou depois a pessoa não viu."""
+    alunos = alunos_ficticios(turma, 5)
+    guardar_grupo(alunos[:4], terminal)
+    gravado(alunos[0], terminal, no_dia(CERTO, ERRADO))
+    segundo = pedir(cliente, o_grupo(cliente), dia)
+    incerto(alunos[4], terminal)
+
+    resposta = confirmar(cliente, segundo)
+
+    assert deu_certo(resposta)
+    assert avisos(resposta) == []
+
+
 # CA-03: duas pessoas. Ao mesmo tempo, em test_almocos_sem_data_simultaneo.py
 
 

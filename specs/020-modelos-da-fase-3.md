@@ -1,7 +1,7 @@
 # 020: modelos da sincronização e do cardápio
 
 - **Fase:** 3
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 010
 - **Pode ser paralelo com:** 024
 

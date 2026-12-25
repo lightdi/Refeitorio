@@ -2,7 +2,7 @@
 
 from typing import NamedTuple
 
-from contas.perfis import ALUNOS, tem_perfil
+from contas.perfis import ALUNOS, CARDAPIO, tem_perfil
 
 
 class ItemDoMenu(NamedTuple):
@@ -16,6 +16,7 @@ class ItemDoMenu(NamedTuple):
 
 MENU = [
     ItemDoMenu("Painel", "/", None),
+    ItemDoMenu("Cardápio", "/cardapio/", (CARDAPIO,)),
     ItemDoMenu("Alunos", "/alunos/", (ALUNOS,)),
     ItemDoMenu("Cursos e turmas", "/cursos/", (ALUNOS,), ("/turmas/",)),
     ItemDoMenu("Refeitórios", "/refeitorios/", ()),

@@ -1,7 +1,7 @@
 # 021: cadastro de terminais e token
 
 - **Fase:** 3
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 020
 - **Pode ser paralelo com:** 024
 

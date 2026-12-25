@@ -464,6 +464,25 @@ def test_ca01_a_versao_nao_depende_da_ordem_das_linhas_no_banco(base):
     assert receber(versao) == (versao, None)
 
 
+def test_ca01_a_versao_nao_depende_da_ordem_das_refeicoes_no_banco():
+    """Sem os índices, que já devolveriam as refeições em ordem e esconderiam a falta dela."""
+    for dia in (DIA, DIA + UM_DIA):
+        for refeicao in ("janta", "cafe", "almoco"):
+            criar_cardapio(dia, refeicao=refeicao)
+    indices = ("enable_indexscan", "enable_indexonlyscan", "enable_bitmapscan")
+    with connection.cursor() as cursor:
+        try:
+            for indice in indices:
+                cursor.execute(f"SET {indice} = off")
+            versao, _ = pacote()
+            inverter_no_disco(Cardapio)
+
+            assert receber(versao) == (versao, None)
+        finally:
+            for indice in indices:
+                cursor.execute(f"RESET {indice}")
+
+
 OUTRO_PROCESSO = """
 import json, sys
 import django

@@ -9,7 +9,7 @@ from django.conf import settings
 from django.db import transaction
 
 from cadastros.excecoes import RegraDeCadastro
-from cadastros.services import _gravar, _travar, limpar_nome
+from cadastros.services import gravar, limpar_nome, travar
 from cardapios.imagens import FotoInvalida, reduzir_foto
 from cardapios.models import Foto, Item
 
@@ -21,10 +21,10 @@ logger = logging.getLogger(__name__)
 
 @transaction.atomic
 def salvar_item(objeto=None, *, nome, principal, ativo):
-    item = _travar(objeto) if objeto else Item()
+    item = travar(objeto) if objeto else Item()
     item.principal = principal
     item.ativo = ativo
-    return _gravar(item, _compor_acentos(nome), "Já existe um item com esse nome.")
+    return gravar(item, _compor_acentos(nome), "Já existe um item com esse nome.")
 
 
 def _compor_acentos(texto):

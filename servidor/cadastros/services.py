@@ -101,14 +101,14 @@ def cursos_com_turmas():
 
 @transaction.atomic
 def salvar_refeitorio(objeto=None, *, nome, ativo):
-    refeitorio = _travar(objeto) if objeto else Refeitorio()
+    refeitorio = travar(objeto) if objeto else Refeitorio()
     refeitorio.ativo = ativo
-    return _gravar(refeitorio, nome, "Já existe um refeitório com esse nome.")
+    return gravar(refeitorio, nome, "Já existe um refeitório com esse nome.")
 
 
 @transaction.atomic
 def salvar_curso(objeto=None, *, nome, ativo):
-    curso = _travar(objeto) if objeto else Curso()
+    curso = travar(objeto) if objeto else Curso()
     if objeto and curso.ativo and not ativo:
         # `salvar_turma` trava o curso: nenhuma turma fica ativa depois da contagem.
         restam = curso.turma_set.filter(ativa=True).count()
@@ -118,14 +118,14 @@ def salvar_curso(objeto=None, *, nome, ativo):
                 f"O curso ainda tem {turmas} e não pode ser inativado."
             )
     curso.ativo = ativo
-    return _gravar(curso, nome, "Já existe um curso com esse nome.")
+    return gravar(curso, nome, "Já existe um curso com esse nome.")
 
 
 @transaction.atomic
 def salvar_turma(objeto=None, *, curso, nome, ordem, ativa):
     # Sempre o curso antes da turma, para dois salvamentos não se travarem.
-    curso = _travar(curso)
-    turma = _travar(objeto) if objeto else Turma()
+    curso = travar(curso)
+    turma = travar(objeto) if objeto else Turma()
     if ativa and not curso.ativo:
         raise RegraDeCadastro(
             "O curso está inativo. Reative o curso ou deixe a turma inativa."
@@ -140,10 +140,10 @@ def salvar_turma(objeto=None, *, curso, nome, ordem, ativa):
     turma.curso = curso
     turma.ordem = ordem
     turma.ativa = ativa
-    return _gravar(turma, nome, "Já existe uma turma com esse nome neste curso.")
+    return gravar(turma, nome, "Já existe uma turma com esse nome neste curso.")
 
 
-def _travar(objeto):
+def travar(objeto):
     # `no_key`: a chave estrangeira de outra gravação só é conferida no commit dela, e
     # a trava comum a faria esperar por esta, que pode estar esperando por ela.
     return type(objeto).objects.select_for_update(no_key=True).get(pk=objeto.pk)
@@ -159,7 +159,7 @@ def _validar_nome(modelo, texto):
     return nome
 
 
-def _gravar(objeto, nome, mensagem_repetido):
+def gravar(objeto, nome, mensagem_repetido):
     objeto.nome = _validar_nome(type(objeto), nome)
     try:
         with transaction.atomic():
@@ -248,14 +248,14 @@ def validar_nome_de_aluno(texto):
 @transaction.atomic
 def incluir_aluno(*, matricula, nome, turma):
     aluno = Aluno(matricula=validar_matricula(matricula), nome=validar_nome_de_aluno(nome))
-    aluno.turma = _travar(turma)
+    aluno.turma = travar(turma)
     _exigir_turma_ativa(aluno.turma)
     try:
         with transaction.atomic():
             # Sem `force_insert`, o Django alteraria o aluno que já existe.
             aluno.save(force_insert=True)
     except IntegrityError as erro:
-        # Quem decide é o banco, como em `_gravar`.
+        # Quem decide é o banco, como em `gravar`.
         if isinstance(erro.__cause__, UniqueViolation):
             # A mesma regra da restrição: `iexact` usa maiúsculas e pode não achar.
             existente = Aluno.objects.alias(minuscula=Lower("matricula")).get(
@@ -269,8 +269,8 @@ def incluir_aluno(*, matricula, nome, turma):
 @transaction.atomic
 def alterar_aluno(aluno, *, nome, turma, ativo):
     nome = validar_nome_de_aluno(nome)
-    turma = _travar(turma)
-    aluno = _travar(aluno)
+    turma = travar(turma)
+    aluno = travar(aluno)
     # O inativo pode continuar na turma inativa em que já está, mas não ir para outra.
     if ativo or turma.pk != aluno.turma_id:
         _exigir_turma_ativa(turma)
@@ -336,7 +336,7 @@ def calcular_previa(turma, planilha):
 def importar(turma, planilha, modelo, usuario, assinatura, confirmou_inativos=False):
     """Grava só o que a pessoa viu na prévia da `assinatura`. Devolve a Importacao."""
     # A turma antes dos alunos, como em `alterar_aluno`.
-    turma = _travar(turma)
+    turma = travar(turma)
     nomes = _conferir_planilha(turma, planilha)
     _travar_alunos(turma, nomes)
     # Só agora: enquanto esperava as travas, outra gravação pode ter mudado os alunos.

@@ -7,4 +7,5 @@ urlpatterns = [
     path("", include("contas.urls")),
     path("", include("cadastros.urls")),
     path("", include("cardapios.urls")),
+    path("", include("refeicoes.urls")),
 ]

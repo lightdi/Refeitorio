@@ -40,8 +40,10 @@ services:
       BANCO_SENHA: ${BANCO_SENHA:?defina BANCO_SENHA no .env}
       BANCO_HOST: banco
       BANCO_PORTA: "5432"
+      PASTA_FOTOS: /app/fotos
     volumes:
       - estaticos:/app/staticfiles
+      - fotos:/app/fotos
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/saude/', timeout=4)"]
       interval: 30s
@@ -70,4 +72,6 @@ services:
 volumes:
   dados_banco:
   estaticos:
+  # Fotos do cardápio. Só existem aqui: o original enviado é descartado.
+  fotos:
   dados_caddy:

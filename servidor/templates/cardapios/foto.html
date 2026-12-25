@@ -1,0 +1,19 @@
+{# Envia uma foto nova ou edita a `foto`. #}
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block conteudo %}
+<h1>{{ titulo }}</h1>
+<div class="card"><div class="card-body">
+  <form method="post" enctype="multipart/form-data" class="formulario importar" style="max-width: 460px">
+    {% csrf_token %}
+    {% if foto %}<img class="mw-100 rounded align-self-start" style="max-height: 300px" src="{% url 'arquivo_da_foto' foto.resumo %}" alt="{{ foto.descricao }}">{% endif %}
+    {% for campo in form %}
+    {% if campo.widget_type == "checkbox" %}{% include "caixa.html" %}{% else %}{% include "campo.html" %}{% endif %}
+    {% endfor %}
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-primary">Salvar</button>
+      <a class="btn btn-secondary" href="{% url 'fotos' %}">Cancelar</a>
+    </div>
+  </form>
+</div></div>
+{% endblock %}

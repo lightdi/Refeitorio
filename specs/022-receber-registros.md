@@ -17,6 +17,11 @@ O servidor recebe os almoços de cada terminal, sem duplicar nem perder. Atende 
 - Aluno inativo ou que mudou de turma é aceito, e vale a turma enviada.
 - Mesmo aluno, data, refeição e tipo: vale o maior `registrado_em`, com o refeitório e o terminal dele. Se for igual, nada muda. Os dois `id` são aceitos.
 - Com `data_incerta`, ou com `registrado_em` mais de 5 minutos à frente da hora do servidor, vai para `RegistroIncerto`.
+- `versao_dados` e `dados` vêm nulos na resposta até o 023, e `agora` é a hora do servidor com fuso.
+- Os registros são gravados em ordem fixa, pela chave única, para dois envios simultâneos não travarem um ao outro. Se ainda assim o banco recusar por disputa, o servidor repete sozinho.
+- O mesmo aluno, data, refeição e tipo pode aparecer duas vezes no lote: vale a mesma regra do mais recente.
+- `recebido_em` muda junto com o registro. `id` de um registro mais antigo que o gravado também é aceito e não fica guardado.
+- Aceita só `Content-Type` JSON, corpo de até 1 MB e `registrado_em` com fuso. Repetir um incerto já guardado, mesmo já resolvido, é aceito e nada muda.
 - Nenhum nome ou matrícula vai para log.
 
 ## Critérios de aceite

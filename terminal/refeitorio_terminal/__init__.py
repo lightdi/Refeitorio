@@ -1,24 +1,35 @@
 import os
 
-from flask import Flask
-
 from . import banco
-from .rotas import rotas
+
+
+def ler_ambiente():
+    """A configuração do Flask e da rotina de sincronização."""
+    return {
+        "TERMINAL_BANCO": os.environ.get("TERMINAL_BANCO", "terminal.sqlite3"),
+        "TERMINAL_PORTA": int(os.environ.get("TERMINAL_PORTA", "8000")),
+        "TERMINAL_AJUSTAR_RELOGIO": os.environ.get(
+            "TERMINAL_AJUSTAR_RELOGIO", "sudo -n /usr/local/sbin/ajustar-relogio"
+        ),
+        "TERMINAL_SERVIDOR_URL": os.environ.get("TERMINAL_SERVIDOR_URL", ""),
+        "TERMINAL_TOKEN": os.environ.get("TERMINAL_TOKEN", ""),
+        "TERMINAL_FOTOS": os.environ.get("TERMINAL_FOTOS", "fotos"),
+        # Ainda sem uso: o backup entra depois do piloto.
+        "TERMINAL_BACKUP_HABILITADO": (
+            os.environ.get("TERMINAL_BACKUP_HABILITADO", "0") == "1"
+        ),
+        "TERMINAL_BACKUP_URL": os.environ.get("TERMINAL_BACKUP_URL", ""),
+    }
 
 
 def criar_app(configuracao=None):
+    # Aqui dentro para a rotina de sincronização, que não usa o Flask, gastar menos memória.
+    from flask import Flask
+
+    from .rotas import rotas
+
     app = Flask(__name__)
-    app.config["TERMINAL_BANCO"] = os.environ.get("TERMINAL_BANCO", "terminal.sqlite3")
-    app.config["TERMINAL_PORTA"] = int(os.environ.get("TERMINAL_PORTA", "8000"))
-    app.config["TERMINAL_AJUSTAR_RELOGIO"] = os.environ.get(
-        "TERMINAL_AJUSTAR_RELOGIO", "sudo -n /usr/local/sbin/ajustar-relogio"
-    )
-    # Ainda sem uso: a sincronização entra na fase 3, e o backup, depois do piloto.
-    app.config["TERMINAL_SERVIDOR_URL"] = os.environ.get("TERMINAL_SERVIDOR_URL", "")
-    app.config["TERMINAL_BACKUP_HABILITADO"] = (
-        os.environ.get("TERMINAL_BACKUP_HABILITADO", "0") == "1"
-    )
-    app.config["TERMINAL_BACKUP_URL"] = os.environ.get("TERMINAL_BACKUP_URL", "")
+    app.config.update(ler_ambiente())
     app.config.update(configuracao or {})
     banco.abrir_ou_recuperar(app.config["TERMINAL_BANCO"])
     app.register_blueprint(rotas)

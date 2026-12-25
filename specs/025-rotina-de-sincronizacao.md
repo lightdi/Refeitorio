@@ -1,7 +1,7 @@
 # 025: terminal: rotina de sincronização
 
 - **Fase:** 3
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 024 e os contratos do 022 e do 023
 - **Pode ser paralelo com:** 022, 023, 028, 029, 030
 

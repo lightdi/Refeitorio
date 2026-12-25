@@ -943,6 +943,143 @@ def test_contrato_desfazer_depois_de_religar_no_mesmo_dia_vale_no_servidor(
     conferir_tudo(aparelho, servidor)
 
 
+# --- Ligado de um dia para o outro ------------------------------------------
+
+
+@pytest.mark.parametrize("vai_comer", [True, False], ids=["registrar", "desfazer"])
+@pytest.mark.parametrize("enviado", [0, 1], ids=["pendente", "enviado"])
+@pytest.mark.parametrize(
+    ("passou", "outro_id"),
+    [(12 * HORA - MINUTO, False), (12 * HORA, True), (13 * HORA, True)],
+    ids=["11h59", "12h", "13h"],
+)
+def test_contrato_linha_desta_ligada_com_12_horas_ou_mais_ganha_id_novo(
+    aparelho, passou, outro_id, enviado, vai_comer
+):
+    antiga = aparelho.guardar(
+        ALMEIDA, aparelho.verdade, aparelho.verdade, enviado=enviado
+    )
+    # Quem conta é o tempo ligado: o relógio só andou uma hora.
+    aparelho.passar(passou)
+    aparelho.erro = HORA - passou
+
+    aparelho.tocar(ALMEIDA, vai_comer)
+
+    (linha,) = aparelho.ler()
+    assert (linha["id"] != antiga["id"]) is outro_id
+    assert (linha["vai_comer"], linha["enviado"]) == (int(vai_comer), 0)
+    assert linha["segundos_ligado"] == aparelho.tempo_ligado()
+    guardadas = [antiga] if outro_id and not enviado else []
+    assert aparelho.ler("registro_incerto") == guardadas
+    aparelho.tocar(ALMEIDA, not vai_comer)
+    assert ids(aparelho.ler()) == {linha["id"]}
+
+
+def test_contrato_as_12_horas_contam_da_ultima_mudanca(aparelho):
+    aparelho.erro = -HORA
+    aparelho.tocar(ALMEIDA)
+    (antes,) = aparelho.ler()
+    for _ in range(2):
+        aparelho.passar(6 * HORA)
+        aparelho.erro -= 6 * HORA
+        aparelho.tocar(ALMEIDA, False)
+
+    assert ids(aparelho.ler()) == {antes["id"]}
+    assert aparelho.ler("registro_incerto") == []
+
+
+@pytest.mark.parametrize("envia", [True, False], ids=["enviado", "pendente"])
+@pytest.mark.parametrize("so_desfaz", [False, True], ids=["de-novo", "so-desfaz"])
+def test_contrato_dois_dias_ligado_com_a_hora_errada_guarda_os_dois_almocos(
+    aparelho, servidor, ajustador, ciclo, envia, so_desfaz
+):
+    # No segundo dia, a tela ainda mostra o dia do primeiro. O script falha.
+    ajustador.responder("exit 1")
+    aparelho.erro = -UM_DIA if envia else timedelta(0)
+    aparelho.confirmar()
+    aparelho.tocar(ALMEIDA)
+    if envia:
+        ciclo()
+        assert len(servidor.certos) == 1
+    aparelho.passar(UM_DIA)
+    aparelho.erro = -UM_DIA
+    aparelho.tocar(ALMEIDA, False)
+    aparelho.passar(MINUTO)
+    if not so_desfaz:
+        aparelho.tocar(ALMEIDA)
+
+    ciclo()
+
+    conferir_tudo(aparelho, servidor)
+    assert len(servidor.certos) == 2
+
+
+# --- A hora que não volta -----------------------------------------------------
+
+
+@pytest.mark.parametrize("vai_comer", [True, False], ids=["registrar", "desfazer"])
+@pytest.mark.parametrize(
+    "outros",
+    [{}, {"enviado": 1}, {"enviado": 1, "boot_id": "outra-ligada"}],
+    ids=["pendente", "enviado", "de-outra-ligada"],
+)
+@pytest.mark.parametrize("voltou", [0, 30, 60, 61], ids="{}s".format)
+def test_contrato_a_hora_gravada_nao_volta_ate_60_segundos(
+    aparelho, voltou, outros, vai_comer
+):
+    antes = aparelho.verdade
+    aparelho.guardar(ALMEIDA, antes, antes, **outros)
+    aparelho.passar(10 * SEGUNDO)
+    aparelho.erro = -(10 + voltou) * SEGUNDO
+
+    aparelho.tocar(ALMEIDA, vai_comer)
+
+    (linha,) = aparelho.ler()
+    esperada = antes + timedelta(milliseconds=1) if voltou <= 60 else aparelho.relogio()
+    assert ler_instante(linha["registrado_em"]) == esperada
+    assert linha["data"] == dia(antes)
+    assert linha["segundos_ligado"] == aparelho.tempo_ligado()
+
+
+@pytest.mark.parametrize("ultimo", [True, False], ids=["almocar", "desfazer"])
+def test_contrato_mudar_logo_depois_do_ajuste_vale_no_servidor(
+    aparelho, servidor, ajustador, ciclo, ultimo
+):
+    aparelho.erro = -HORA
+    aparelho.confirmar()
+    aparelho.passar(29 * SEGUNDO)
+    aparelho.tocar(ALMEIDA)
+    if ultimo:
+        aparelho.tocar(ALMEIDA, False)
+    assert ciclo() is True
+    # O ajuste arredondou para baixo: o relógio ficou antes do que já foi enviado.
+    assert aparelho.erro == -29 * SEGUNDO
+
+    aparelho.passar(5 * SEGUNDO)
+    aparelho.tocar(ALMEIDA, ultimo)
+    assert ciclo() is True
+
+    conferir_tudo(aparelho, servidor)
+
+
+@pytest.mark.parametrize(("milesimos", "vale"), [(-1, False), (0, False), (1, True)])
+def test_apoio_o_servidor_falso_so_troca_por_uma_hora_maior(servidor, milesimos, vale):
+    """Como no spec 022: com a hora igual, o registro é aceito e nada muda."""
+    servidor.agora = VERDADE + HORA
+    registro = {
+        "id": "um", "matricula": ALMEIDA, "turma_id": 1, "data": dia(VERDADE),
+        "refeicao": "almoco", "tipo": "presenca", "vai_comer": True,
+        "registrado_em": VERDADE.isoformat(), "data_incerta": False,
+    }
+    depois = VERDADE + timedelta(milliseconds=milesimos)
+    mudado = registro | {"vai_comer": False, "registrado_em": depois.isoformat()}
+
+    for enviado in (registro, mudado):
+        assert servidor.processar({"registros": [enviado]})["aceitos"] == ["um"]
+
+    assert (servidor.achar(ALMEIDA, VERDADE) == mudado) is vale
+
+
 # --- A pessoa e a rotina ao mesmo tempo --------------------------------------
 
 

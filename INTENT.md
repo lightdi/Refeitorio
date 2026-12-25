@@ -149,6 +149,7 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 - **Fase 1:** limpar espaços sobrando em nomes e matrículas, no cadastro e na importação. Hoje "Informática " é aceito como outro curso.
 - **Antes de importar planilha real na VPS:** uma prévia abandonada deixa nome e matrícula na tabela de sessões até a pessoa voltar à importação. Falta uma limpeza periódica no servidor, a cada poucos minutos.
 - **Antes da fase 5:** cerca de 1% dos estragos de um único bit passam pelo `quick_check`, e o terminal sobe com alguma função dando erro. Comparar, ao ligar, a estrutura do banco com a esperada, sem tratar banco antigo como corrompido.
+- **Fim da fase 3:** colocar o servidor e o terminal no Render, para o responsável testar pelo navegador. Só com dados fictícios. A tela do aluno não tem login e o Flask só escuta em `127.0.0.1`: o ambiente de teste precisa de uma proteção de acesso própria, que não vá para o TV Box. Não substitui o teste no aparelho.
 - **Fase 5:** conferir no TV Box o ajuste do relógio de verdade: versão do systemd, se existe serviço de hora automática e quanto demora o `set-ntp`. Até aqui, ele só foi testado com um substituto.
 - **Fase 5:** o quiosque só pode abrir a tela depois que `/saude/` responder. Sem isso, o navegador fica preso no erro dele.
 - **Fase 5:** o fuso do Armbian precisa ser `America/Fortaleza`, porque o ajuste da data usa o fuso do sistema.

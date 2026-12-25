@@ -9,7 +9,7 @@ from flask import (
 )
 from werkzeug.exceptions import HTTPException
 
-from . import banco, excecoes, fotos, relogio, services
+from . import banco, excecoes, fotos, rede, relogio, services
 
 rotas = Blueprint("rotas", __name__)
 
@@ -108,7 +108,25 @@ def tela_da_data():
 
 @rotas.get("/api/relogio")
 def ver_relogio():
-    return relogio.situacao(_caminho(), agora())
+    return relogio.situacao(_caminho(), agora()) | {"procurando": _tem_servidor()}
+
+
+def _tem_servidor():
+    """Se a rotina de sincronização pode achar a hora certa sozinha.
+
+    Confere uma vez só: ler os certificados do sistema é lento.
+    """
+    if "tem_servidor" not in current_app.extensions:
+        try:
+            rede.Servidor(
+                current_app.config["TERMINAL_SERVIDOR_URL"],
+                current_app.config["TERMINAL_TOKEN"],
+            )
+            tem = True
+        except rede.ConfiguracaoInvalida:
+            tem = False
+        current_app.extensions["tem_servidor"] = tem
+    return current_app.extensions["tem_servidor"]
 
 
 @rotas.post("/api/relogio/confirmar")

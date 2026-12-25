@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import subprocess
+import time
 from contextlib import closing, contextmanager
 from datetime import datetime, timedelta
 from itertools import takewhile
@@ -23,12 +24,14 @@ from .excecoes import (
     PedidoInvalido,
     VoltaPrecisaConfirmar,
 )
-from .services import FORTALEZA
 
+# `services` importa este módulo: importar de lá criaria um ciclo.
+FORTALEZA = banco.FUSO
 ARQUIVO_BOOT_ID = "/proc/sys/kernel/random/boot_id"
 DATA_FIXA = datetime(2026, 12, 1, tzinfo=FORTALEZA)
 FOLGA = timedelta(days=120)
-ANOS_SEM_HISTORICO = 5
+# Depois disso a data é recusada, mesmo com confirmação.
+ANOS_PARADO = 5
 FORMATO = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}")
 # O script limita cada passo a 5 segundos, por isso termina antes.
 ESPERA_DO_SCRIPT = 30
@@ -37,6 +40,10 @@ CHAVE_CONFIRMADO = "relogio_confirmado"  # o boot_id em que a data foi confirmad
 CHAVE_SINCRONIZACAO = "ultima_sincronizacao"
 # JSON: a data aceita na última volta e o que ela deixou de fora da mínima.
 CHAVE_VOLTA = "relogio_volta"
+COLUNAS_DO_REGISTRO = (
+    "id, matricula, turma_id, data, refeicao, tipo, vai_comer, registrado_em, enviado, "
+    "boot_id, segundos_ligado"
+)
 SEM_VOLTA = {"aceita": None, "registros": {}, "sincronizacao": None}
 
 log = logging.getLogger(__name__)
@@ -54,6 +61,11 @@ def ler_boot_id():
         return None
 
 
+def ler_tempo_ligado():
+    """Segundos desde que o aparelho ligou. Não muda quando o relógio é ajustado."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
+
+
 def esta_confirmado(caminho):
     with _transacao(caminho, "BEGIN") as conexao:
         return _confirmado_em(conexao, ler_boot_id())
@@ -68,46 +80,66 @@ def situacao(caminho, agora):
     """O corpo de `GET /api/relogio`, com as datas na hora de Fortaleza."""
     with _transacao(caminho, "BEGIN") as conexao:
         confirmado = _confirmado_em(conexao, ler_boot_id())
-        minima, maxima = _calcular_limites(conexao)
+        minima, maxima, limite = _calcular_limites(conexao)
     return {
         "agora": _escrever(agora),
         "confirmado": confirmado,
-        "pode_confirmar": minima <= agora <= maxima,
+        "pode_confirmar": minima <= agora <= limite,
         "minima": _escrever(minima),
         "maxima": _escrever(maxima),
     }
 
 
-def confirmar(caminho, agora):
+def confirmar(caminho, agora, confirmar_parada=False):
     with _mudando, _transacao(caminho, "BEGIN IMMEDIATE") as conexao:
         boot_id = _exigir_pendente(conexao)
-        minima, maxima = _calcular_limites(conexao)
-        if not minima <= agora <= maxima:
+        minima, maxima, limite = _calcular_limites(conexao)
+        if not minima <= agora <= limite:
             raise DataNaoPodeSerConfirmada
+        if agora > maxima and not confirmar_parada:
+            raise _pedir_confirmacao_da_parada(minima)
         _guardar(conexao, CHAVE_CONFIRMADO, boot_id)
 
 
-def ajustar(caminho, nova, agora, comando, confirmar_volta=False):
+def ajustar(
+    caminho, nova, agora, comando, confirmar_volta=False, confirmar_parada=False
+):
     """Muda o relógio do aparelho e, se der certo, já deixa a data confirmada."""
     instante = _ler_nova(nova)
     with _mudando:
-        volta = None
         with _transacao(caminho, "BEGIN") as conexao:
             boot_id = _exigir_pendente(conexao)
-            minima, maxima = _calcular_limites(conexao)
-            if not DATA_FIXA <= instante <= maxima:
-                raise DataForaDosLimites(DATA_FIXA, maxima)
-            if instante < minima:
-                if not confirmar_volta:
-                    raise VoltaPrecisaConfirmar(_escrever(minima))
-                volta = _montar_volta(conexao, instante)
+            minima, maxima, limite = _calcular_limites(conexao)
+            if not DATA_FIXA <= instante <= limite:
+                raise DataForaDosLimites(DATA_FIXA, limite)
+            volta = instante < minima
+            if volta and not confirmar_volta:
+                raise _pedir_confirmacao_da_volta(minima)
+            if instante > maxima and not confirmar_parada:
+                raise _pedir_confirmacao_da_parada(minima)
         # Fora da transação: o script pode demorar.
         _chamar_script(comando, nova)
         log.warning("Relógio ajustado de %s para %s.", _escrever(agora), nova)
         with _transacao(caminho, "BEGIN IMMEDIATE") as conexao:
             if volta:
-                _guardar(conexao, CHAVE_VOLTA, json.dumps(volta))
+                # Só agora: um registro pode ter sido enviado durante o script.
+                _separar_incertos(conexao, instante)
+                _guardar(conexao, CHAVE_VOLTA, json.dumps(_montar_volta(conexao, instante)))
             _guardar(conexao, CHAVE_CONFIRMADO, boot_id)
+
+
+def _pedir_confirmacao_da_volta(minima):
+    erro = VoltaPrecisaConfirmar(_escrever(minima))
+    erro.detalhes["motivo"] = "volta"
+    return erro
+
+
+def _pedir_confirmacao_da_parada(minima):
+    # A mesma exceção da volta: a resposta só muda no motivo e na mensagem.
+    erro = VoltaPrecisaConfirmar(_escrever(minima))
+    erro.detalhes["motivo"] = "parada_longa"
+    erro.mensagem = "Este terminal ficou muito tempo parado. Confirme se a data está certa."
+    return erro
 
 
 def _ler_nova(nova):
@@ -155,7 +187,10 @@ def _exigir_pendente(conexao):
 
 
 def _calcular_limites(conexao):
-    """A mínima ignora o que a última volta deixou de fora; a máxima conta tudo."""
+    """Mínima, máxima e o limite aceito com confirmação depois de uma parada longa.
+
+    A mínima ignora o que a última volta deixou de fora; as outras contam tudo.
+    """
     volta = _ler_volta(conexao)
     historico = []
     contam = [DATA_FIXA]
@@ -173,22 +208,46 @@ def _calcular_limites(conexao):
             # Do mais recente para trás: os outros não mudam nada.
             contam.append(instante)
             break
-    if historico:
-        maxima = max(DATA_FIXA, *historico) + FOLGA
-    else:
-        maxima = DATA_FIXA.replace(year=DATA_FIXA.year + ANOS_SEM_HISTORICO)
-    return max(contam), maxima
+    for _, _, instante in _ler_registros(conexao, "registro_incerto"):
+        historico.append(instante)
+        break
+    ultimo_uso = max([DATA_FIXA, *historico])
+    limite = _somar_anos(ultimo_uso, ANOS_PARADO)
+    # Sem histórico não há parada: vale tudo, até o limite.
+    maxima = ultimo_uso + FOLGA if historico else limite
+    return max(contam), maxima, limite
+
+
+def _somar_anos(instante, anos):
+    try:
+        return instante.replace(year=instante.year + anos)
+    except ValueError:  # 29 de fevereiro
+        return instante.replace(year=instante.year + anos, day=28)
+
+
+def _separar_incertos(conexao, aceita):
+    """Tira do registro os não enviados que ficaram à frente da data aceita."""
+    ids = [(id_registro,) for id_registro, *_ in _ler_posteriores(conexao, aceita)]
+    conexao.executemany(
+        f"INSERT INTO registro_incerto ({COLUNAS_DO_REGISTRO}) "
+        f"SELECT {COLUNAS_DO_REGISTRO} FROM registro WHERE id = ? AND enviado = 0",
+        ids,
+    )
+    conexao.executemany("DELETE FROM registro WHERE id = ? AND enviado = 0", ids)
 
 
 def _montar_volta(conexao, aceita):
-    """Tudo o que existe depois da data aceita, até o que já estava de fora.
+    """Os enviados depois da data aceita, até os que já estavam de fora.
 
-    Guarda também o instante: registro refeito depois volta a contar.
+    Os outros já foram para `registro_incerto`. Guarda também o instante: registro
+    refeito depois volta a contar.
     """
-    posteriores = takewhile(lambda lido: lido[2] > aceita, _ler_registros(conexao))
     return {
         "aceita": _escrever(aceita),
-        "registros": {id_registro: texto for id_registro, texto, _ in posteriores},
+        "registros": {
+            id_registro: texto
+            for id_registro, texto, _ in _ler_posteriores(conexao, aceita)
+        },
         "sincronizacao": _ler_valor(conexao, CHAVE_SINCRONIZACAO),
     }
 
@@ -207,11 +266,15 @@ def _ler_volta(conexao):
     return SEM_VOLTA
 
 
-def _ler_registros(conexao):
+def _ler_posteriores(conexao, aceita):
+    return takewhile(lambda lido: lido[2] > aceita, _ler_registros(conexao))
+
+
+def _ler_registros(conexao, tabela="registro"):
     """(id, registrado_em, instante) do mais recente ao mais antigo."""
     # julianday compara instantes, mesmo que os fusos dos textos sejam diferentes.
     linhas = conexao.execute(
-        "SELECT id, registrado_em FROM registro ORDER BY julianday(registrado_em) DESC"
+        f"SELECT id, registrado_em FROM {tabela} ORDER BY julianday(registrado_em) DESC"
     )
     for id_registro, texto in linhas:
         instante = _ler_instante(texto)

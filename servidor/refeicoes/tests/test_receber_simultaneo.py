@@ -1,17 +1,19 @@
 """Spec 022: envios ao mesmo tempo, com transações de verdade. Dados fictícios."""
 
+import re
 import threading
 import time
 import uuid
 
 import pytest
 from django.contrib.auth.models import Group
-from django.db import OperationalError, connection, transaction
+from django.db import DatabaseError, OperationalError, connection, transaction
 
 from refeicoes.models import Registro, RegistroIncerto
 from test_modelos_refeicoes import criar_aluno, criar_turma
 from test_receber_registros import (
     ID_JA_USADO,
+    INCERTO_RESOLVIDO,
     MEIO_DIA,
     MINUTO,
     OUTRO_TOKEN,
@@ -23,8 +25,10 @@ from test_receber_registros import (
     grava_registro,
     gravado,
     ids,
+    incerto_guardado,
     linhas,
     registro,
+    resolver,
     terminal_com_token,
 )
 
@@ -202,6 +206,72 @@ def test_ca02_id_usado_por_outro_aluno_durante_o_envio(terminal, outro_terminal,
     conferir(resposta, aceitos=[bom], recusados={ruim["id"]: ID_JA_USADO})
     assert Registro.objects.get(pk=ruim["id"]).aluno == bia
     assert {str(r["id"]) for r in linhas()} == ids(ruim, bom)
+
+
+def test_ca02_incertos_que_viram_certos_em_ordens_opostas(terminal, turma):
+    alunos = alunos_ficticios(turma, 100)
+    for rodada in range(1, RODADAS + 1):
+        em = MEIO_DIA + MINUTO * rodada
+        lote = [
+            registro(aluno, em, id=str(incerto_guardado(aluno, terminal).pk))
+            for aluno in alunos
+        ]
+
+        for resposta in ao_mesmo_tempo((lote, TOKEN), (lote[::-1], TOKEN)):
+            conferir(resposta, aceitos=lote)
+
+        assert Registro.objects.filter(registrado_em=em).count() == len(alunos)
+        assert linhas(RegistroIncerto) == []
+
+
+@pytest.mark.parametrize("incerta", [False, True], ids=["chega-certo", "chega-incerto"])
+def test_ca02_incerto_resolvido_durante_o_envio_e_recusado(terminal, turma, incerta):
+    aluno = criar_aluno(turma)
+    guardado = incerto_guardado(aluno, terminal)
+    enviado = registro(aluno, MEIO_DIA + MINUTO, id=str(guardado.pk), data_incerta=incerta)
+
+    resposta = enviar_durante(lambda: resolver("descartado"), enviado)
+
+    conferir(resposta, recusados={enviado["id"]: INCERTO_RESOLVIDO})
+    assert linhas() == []
+    lido = RegistroIncerto.objects.get()
+    assert (lido.registrado_em, lido.resultado) == (MEIO_DIA, "descartado")
+
+
+# Falha no meio
+
+
+def test_ca06_falha_ao_mudar_de_tabela_deixa_o_registro_num_lugar_so(terminal, turma):
+    """Falha em cada gravação, uma por vez, até a mudança passar inteira."""
+    aluno = criar_aluno(turma)
+    guardado = incerto_guardado(aluno, terminal)
+    antes = linhas(RegistroIncerto)
+    enviado = registro(aluno, MEIO_DIA + MINUTO, id=str(guardado.pk))
+    tabelas = rf"\b({Registro._meta.db_table}|{RegistroIncerto._meta.db_table})\b"
+
+    for alvo in range(1, 50):
+        gravacoes = []
+
+        def falhar(execute, sql, params, many, context, alvo=alvo, gravacoes=gravacoes):
+            escreve = re.match(r"\s*(INSERT|UPDATE|DELETE|MERGE|WITH)\b", sql, re.IGNORECASE)
+            if escreve and re.search(tabelas, sql):
+                gravacoes.append(sql)
+                if len(gravacoes) == alvo:
+                    raise DatabaseError("falha fictícia")
+            return execute(sql, params, many, context)
+
+        with connection.execute_wrapper(falhar):
+            resposta = enviar(enviado)
+        if len(gravacoes) < alvo:
+            break
+        do_json(resposta, 500)
+        assert linhas() == []
+        assert linhas(RegistroIncerto) == antes
+
+    assert alvo > 1, "nenhuma gravação foi interrompida"
+    conferir(resposta, aceitos=[enviado])
+    assert Registro.objects.get().pk == guardado.pk
+    assert linhas(RegistroIncerto) == []
 
 
 # Disputa recusada pelo banco

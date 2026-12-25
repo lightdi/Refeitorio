@@ -2,9 +2,6 @@
 
 Tudo passa pelas rotas. O token do terminal é gravado aqui pelo resumo SHA-256,
 sem depender das telas do spec 021.
-
-O spec não fixa o texto dos motivos nem o código de `Content-Type` errado. Valem os
-de `MOTIVOS`, escritos como no exemplo de `docs/regras-e-dados.md`, e o 415.
 """
 
 import hashlib
@@ -45,13 +42,7 @@ TURMA_DESCONHECIDA = "turma desconhecida"
 VALOR_INVALIDO = "valor invalido"
 DATA_DIFERENTE = "data diferente do dia do registro"
 ID_JA_USADO = "id ja usado"
-MOTIVOS = {
-    MATRICULA_DESCONHECIDA,
-    TURMA_DESCONHECIDA,
-    VALOR_INVALIDO,
-    DATA_DIFERENTE,
-    ID_JA_USADO,
-}
+INCERTO_RESOLVIDO = "registro incerto ja resolvido"
 
 FORTALEZA = fuso(timedelta(hours=-3))
 DIA = date(2026, 3, 10)
@@ -313,25 +304,6 @@ def test_ca01_mesmo_id_no_lote_com_o_desfazer_vale_o_mais_recente(terminal, alun
     assert (lido.vai_comer, lido.registrado_em) == (False, MEIO_DIA + MINUTO)
 
 
-@pytest.mark.parametrize("resolvido", [False, True], ids=["pendente", "resolvido"])
-def test_ca01_incerto_ja_guardado_e_aceito_e_nada_muda(terminal, aluno, resolvido):
-    enviado = registro(aluno, data_incerta=True)
-    conferir(enviar(enviado), aceitos=[enviado])
-    if resolvido:
-        # Depois de resolvido, o dia certo pode ter ficado com o mesmo `id`.
-        RegistroIncerto.objects.update(
-            resolvido_em=MEIO_DIA,
-            resolvido_por=get_user_model().objects.create_user("pessoa.exemplo"),
-            resultado="aceito",
-        )
-        gravado(aluno, terminal, MEIO_DIA + timedelta(days=3), id=uuid.UUID(enviado["id"]))
-    antes = linhas(Registro), linhas(RegistroIncerto)
-
-    conferir(enviar(enviado), aceitos=[enviado])
-
-    assert (linhas(Registro), linhas(RegistroIncerto)) == antes
-
-
 # CA-03: o mais recente vale
 
 
@@ -579,22 +551,18 @@ def test_contrato_campo_a_mais_e_ignorado(terminal, aluno):
 @pytest.mark.parametrize(
     "valor", [None, "", "abc", 1, [], {}, "\x00", "\ud800", "FALTA"], ids=ascii
 )
-def test_ca05_id_invalido_nao_da_erro_nem_grava(terminal, aluno, caio, valor):
-    """O spec não diz se é 400 ou recusa. As duas valem, desde que coerentes."""
-    bom, ruim = registro(aluno), registro(caio, id=valor)
+def test_ca05_id_ausente_ou_invalido_recusa_so_aquele(terminal, aluno, bia, caio, valor):
+    lote = [registro(aluno), registro(caio, id=valor), registro(bia)]
+    bons = [lote[0], lote[2]]
     if valor == "FALTA":
-        del ruim["id"]
+        del lote[1]["id"]
 
-    resposta = enviar(bom, ruim)
+    lido = do_json(enviar(*lote))
 
-    if resposta.status_code == 400:
-        do_json(resposta, 400)
-        assert linhas() == []
-    else:
-        lido = do_json(resposta)
-        assert lido["aceitos"] == [bom["id"]]
-        assert [r["motivo"] for r in lido["recusados"]] == [VALOR_INVALIDO]
-        assert [r["id"] for r in linhas()] == [uuid.UUID(bom["id"])]
+    assert [r["motivo"] for r in lido["recusados"]] == [VALOR_INVALIDO]
+    assert set(lido["aceitos"]) == ids(*bons)
+    assert {str(r["id"]) for r in linhas()} == ids(*bons)
+    assert Terminal.objects.get().recusados == 1
 
 
 @pytest.mark.parametrize(
@@ -646,9 +614,15 @@ CHAVE = pytest.mark.parametrize("campo", ["matricula", "data", "refeicao", "tipo
 INCERTA = pytest.mark.parametrize("incerta", [False, True], ids=["chega-certo", "chega-incerto"])
 
 
-@CHAVE
 @INCERTA
-@pytest.mark.parametrize("modelo", [Registro, RegistroIncerto])
+@pytest.mark.parametrize(
+    ("modelo", "campo"),
+    [
+        *((Registro, campo) for campo in ("matricula", "data", "refeicao", "tipo")),
+        # No incerto, a data pode mudar: veja os testes de "Incerto que volta".
+        *((RegistroIncerto, campo) for campo in ("matricula", "refeicao", "tipo")),
+    ],
+)
 def test_ca05_id_usado_no_banco_com_outra_chave(
     terminal, aluno, bia, caio, modelo, incerta, campo
 ):
@@ -708,6 +682,173 @@ def test_ca05_id_do_mais_recente_passa_a_ser_o_usado(terminal, aluno, bia):
     conferir(enviar(ruim), recusados={ruim["id"]: ID_JA_USADO})
 
     assert linhas() == antes
+
+
+# Incerto que volta
+
+
+RESULTADOS = ["aceito", "repetido", "descartado"]
+SITUACOES = pytest.mark.parametrize("resultado", [None, *RESULTADOS])
+AMANHA = MEIO_DIA + timedelta(days=1)
+
+
+def resolver(resultado):
+    """Resolve todos os incertos, como a tela do spec 028 fará."""
+    pessoa, _ = get_user_model().objects.get_or_create(username="pessoa.exemplo")
+    RegistroIncerto.objects.update(
+        resolvido_em=timezone.now(), resolvido_por=pessoa, resultado=resultado
+    )
+
+
+def incerto_guardado(aluno, terminal, resultado=None):
+    """Com "aceito", o dia certo fica em `Registro`, e pode ter o mesmo `id`."""
+    guardado = gravado(aluno, terminal, modelo=RegistroIncerto)
+    if resultado:
+        resolver(resultado)
+    if resultado == "aceito":
+        gravado(aluno, terminal, MEIO_DIA - timedelta(days=9), id=guardado.pk)
+    return guardado
+
+
+@SITUACOES
+@INCERTA
+@pytest.mark.parametrize(
+    "em",
+    [MEIO_DIA, MEIO_DIA - MINUTO, MEIO_DIA - timedelta(days=1)],
+    ids=["igual", "mais-antigo", "mais-antigo-de-outro-dia"],
+)
+def test_ca01_incerto_igual_ou_mais_antigo_e_aceito_e_nada_muda(
+    terminal, aluno, em, incerta, resultado
+):
+    guardado = incerto_guardado(aluno, terminal, resultado)
+    antes = tudo()[:2]
+    enviado = registro(
+        aluno, em, id=str(guardado.pk), data_incerta=incerta, vai_comer=em == MEIO_DIA
+    )
+
+    for _ in range(2):
+        conferir(enviar(enviado), aceitos=[enviado])
+
+    assert tudo()[:2] == antes
+
+
+@pytest.mark.parametrize("em", [MEIO_DIA + MINUTO, AMANHA], ids=["mesmo-dia", "outro-dia"])
+def test_ca06_incerto_mais_novo_atualiza_o_guardado(terminal, aluno, em):
+    guardado = incerto_guardado(aluno, terminal)
+    enviado = registro(aluno, em, id=str(guardado.pk), data_incerta=True, vai_comer=False)
+    enviado["turma_id"] = criar_turma("2º ano").pk
+    antes = timezone.now()
+
+    conferir(enviar(enviado), aceitos=[enviado])
+
+    assert linhas() == []
+    lido = RegistroIncerto.objects.get()
+    assert lido.pk == guardado.pk
+    assert (lido.registrado_em, lido.data.isoformat()) == (em, enviado["data"])
+    assert (lido.vai_comer, lido.turma_id) == (False, enviado["turma_id"])
+    assert antes <= lido.recebido_em <= timezone.now()
+    assert (lido.resolvido_em, lido.resultado) == (None, "")
+
+
+def test_ca06_guardado_que_volta_no_futuro_continua_incerto(terminal, aluno):
+    """Sem `data_incerta`, mas adiantado: também chega incerto."""
+    guardado = incerto_guardado(aluno, terminal)
+    em = timezone.now() + timedelta(days=2)
+    enviado = registro(aluno, em, id=str(guardado.pk))
+
+    conferir(enviar(enviado), aceitos=[enviado])
+
+    assert linhas() == []
+    assert RegistroIncerto.objects.get().registrado_em == em
+
+
+@pytest.mark.parametrize("em", [MEIO_DIA + MINUTO, AMANHA], ids=["mesmo-dia", "outro-dia"])
+def test_ca06_guardado_que_volta_certo_e_mais_novo_vai_para_registro(
+    terminal, aluno, bia, em
+):
+    guardado = incerto_guardado(aluno, terminal)
+    da_bia = incerto_guardado(bia, terminal)
+    enviado = registro(aluno, em, id=str(guardado.pk), vai_comer=False)
+
+    for _ in range(2):  # o reenvio não o devolve para os incertos
+        conferir(enviar(enviado), aceitos=[enviado])
+
+        lido = Registro.objects.get()
+        assert (lido.pk, lido.registrado_em) == (guardado.pk, em)
+        assert (lido.data.isoformat(), lido.vai_comer) == (enviado["data"], False)
+        assert RegistroIncerto.objects.get() == da_bia
+
+
+@pytest.mark.parametrize(
+    "diferenca", [-MINUTO, 0 * MINUTO, MINUTO], ids=["antigo", "igual", "novo"]
+)
+def test_ca06_guardado_que_volta_certo_e_ja_ha_registro_na_chave(
+    terminal, outro_terminal, aluno, diferenca
+):
+    """Sai dos incertos nos três casos. Em `Registro`, vale o mais recente."""
+    guardado = incerto_guardado(aluno, terminal)
+    gravado(aluno, outro_terminal, AMANHA + diferenca)
+    antes = linhas()
+    enviado = registro(aluno, AMANHA, id=str(guardado.pk), vai_comer=False)
+
+    conferir(enviar(enviado), aceitos=[enviado])
+
+    assert linhas(RegistroIncerto) == []
+    if diferenca < 0 * MINUTO:
+        lido = Registro.objects.get()
+        assert (lido.registrado_em, lido.vai_comer) == (AMANHA, False)
+        assert (lido.terminal, lido.refeitorio) == (terminal, terminal.refeitorio)
+    else:
+        assert linhas() == antes
+
+
+@INCERTA
+@pytest.mark.parametrize("em", [MEIO_DIA + MINUTO, AMANHA], ids=["mesmo-dia", "outro-dia"])
+@pytest.mark.parametrize("resultado", RESULTADOS)
+def test_ca05_resolvido_que_volta_mais_novo_e_recusado(
+    terminal, aluno, bia, em, incerta, resultado
+):
+    guardado = incerto_guardado(aluno, terminal, resultado)
+    antes = tudo()[:2]
+    ruim = registro(aluno, em, id=str(guardado.pk), data_incerta=incerta, vai_comer=False)
+    bom = registro(bia)
+
+    conferir(enviar(ruim, bom), aceitos=[bom], recusados={ruim["id"]: INCERTO_RESOLVIDO})
+
+    Registro.objects.filter(pk=bom["id"]).delete()
+    assert tudo()[:2] == antes
+
+
+@pytest.mark.parametrize("resultado", RESULTADOS)
+def test_ca05_id_de_incerto_resolvido_de_outro_aluno(terminal, aluno, bia, resultado):
+    guardado = incerto_guardado(aluno, terminal, resultado)
+    antes = tudo()[:2]
+    ruim = registro(bia, MEIO_DIA + MINUTO, id=str(guardado.pk))
+
+    conferir(enviar(ruim), recusados={ruim["id"]: ID_JA_USADO})
+
+    assert tudo()[:2] == antes
+
+
+@pytest.mark.parametrize(
+    ("trocas", "motivo"),
+    [
+        ({"turma_id": 10**6}, TURMA_DESCONHECIDA),
+        ({"data": "2026-03-20"}, DATA_DIFERENTE),
+        ({"vai_comer": "false"}, VALOR_INVALIDO),
+    ],
+    ids=["turma", "data", "valor"],
+)
+def test_ca05_guardado_que_volta_invalido_continua_nos_incertos(
+    terminal, aluno, trocas, motivo
+):
+    guardado = incerto_guardado(aluno, terminal)
+    antes = tudo()[:2]
+    ruim = {**registro(aluno, AMANHA, id=str(guardado.pk)), **trocas}
+
+    conferir(enviar(ruim), recusados={ruim["id"]: motivo})
+
+    assert tudo()[:2] == antes
 
 
 # Aluno e turma que mudaram
@@ -1200,7 +1341,13 @@ def test_contrato_erro_do_banco_nao_leva_a_matricula_ao_log(terminal, turma, cap
 # Consultas
 
 
-@pytest.mark.parametrize("caso", ["novos", "atualizados", "antigos", "incertos", "recusados"])
+@pytest.mark.parametrize(
+    "caso",
+    [
+        "novos", "atualizados", "antigos", "incertos", "recusados",
+        "incertos-atualizados", "incertos-que-viram-certos",
+    ],
+)
 def test_contrato_consultas_nao_crescem_com_os_registros(terminal, turma, caso):
     def consultas(quantos, letra):
         alunos = alunos_ficticios(turma, quantos, letra)
@@ -1213,6 +1360,12 @@ def test_contrato_consultas_nao_crescem_com_os_registros(terminal, turma, caso):
             "recusados": {"matricula": "99999"},
         }.get(caso, {})
         lote = [registro(aluno, **trocas) for aluno in alunos]
+        if caso.startswith("incertos-"):
+            for aluno, enviado in zip(alunos, lote, strict=True):
+                antigo = incerto_guardado(aluno, terminal)
+                enviado["id"] = str(antigo.pk)
+                enviado["registrado_em"] = (MEIO_DIA + MINUTO).isoformat()
+                enviado["data_incerta"] = caso == "incertos-atualizados"
         with CaptureQueriesContext(connection) as capturadas:
             lido = do_json(enviar(*lote))
         assert len(lido["recusados" if caso == "recusados" else "aceitos"]) == quantos

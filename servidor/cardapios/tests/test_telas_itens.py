@@ -265,7 +265,7 @@ def test_ca03_mesmo_item_ao_mesmo_tempo_da_mensagem():
     assert [item["nome"] for item in retrato()] == ["Item disputado"]
 
 
-# Menu
+# Como se chega às telas
 
 
 @pytest.mark.parametrize(
@@ -273,10 +273,19 @@ def test_ca03_mesmo_item_ao_mesmo_tempo_da_mensagem():
     [(["Cardápio"], False, True), ([], True, True), (["Alunos"], False, False), ([], False, False)],
     ids=["cardapio", "superusuario", "alunos", "sem-perfil"],
 )
-def test_ca04_itens_e_fotos_no_menu_so_para_quem_pode(grupos, superusuario, aparece):
+def test_ca04_itens_e_fotos_na_tela_do_cardapio_so_para_quem_pode(
+    grupos, superusuario, aparece
+):
+    """O spec 030 tirou os dois do menu: quem leva a eles é a tela do cardápio."""
     navegador = cliente(*grupos, superusuario=superusuario)
 
-    links = set(re.findall(r'href="([^"]*)"', conteudo(navegador.get("/"))))
+    do_painel = set(re.findall(r'href="([^"]*)"', conteudo(navegador.get("/"))))
+    tela = navegador.get("/cardapio/")
 
-    assert ({"/cardapio/itens/", "/cardapio/fotos/"} <= links) is aparece
-    assert any(link.startswith("/cardapio/") for link in links) is aparece
+    assert ("/cardapio/" in do_painel) is aparece
+    assert not {LISTA, "/cardapio/fotos/"} & do_painel
+    if aparece:
+        links = set(re.findall(r'href="([^"]*)"', conteudo(tela)))
+        assert {LISTA, "/cardapio/fotos/"} <= links
+    else:
+        assert tela.status_code == 403

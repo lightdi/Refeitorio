@@ -30,6 +30,7 @@ PRAZO_DO_CICLO = 60  # sem contar as fotos
 INTERVALO = 300
 INTERVALO_SEM_DATA = 5  # até a data ser confirmada nesta ligada
 ESPERA_DO_REGISTRO = 10
+REPETIR_NO_LOG = 300  # a mesma falha, enquanto a data não é confirmada
 
 ROTA = "/api/v1/sincronizar"
 ROTA_DA_HORA = "/api/v1/hora"
@@ -331,9 +332,37 @@ def _nome_do_erro(erro):
 # --- A repetição dos ciclos ----------------------------------------------
 
 
+class SemRepetir(logging.Filter):
+    """Com `ligado`, a mesma falha só volta ao log depois de `REPETIR_NO_LOG`."""
+
+    def __init__(self):
+        super().__init__()
+        self.ligado = False
+        self._anotadas = {}  # mensagem: quando foi para o log
+
+    def filter(self, registro):
+        if not self.ligado or registro.levelno < logging.WARNING:
+            return True
+        agora = time.monotonic()
+        self._anotadas = {
+            mensagem: quando
+            for mensagem, quando in self._anotadas.items()
+            if agora - quando < REPETIR_NO_LOG
+        }
+        mensagem = registro.getMessage()
+        if mensagem in self._anotadas:
+            return False
+        self._anotadas[mensagem] = agora
+        return True
+
+
 def principal():
     """Não trata o SIGTERM: sair na hora é seguro, como na queda de energia."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    sem_repetir = SemRepetir()
+    # Na saída, e não em `log`: vale também para o script do relógio, de `relogio.py`.
+    for saida in logging.getLogger().handlers:
+        saida.addFilter(sem_repetir)
     configuracao = ler_ambiente()
     caminho = configuracao["TERMINAL_BANCO"]
     try:
@@ -353,6 +382,7 @@ def principal():
             # Antes do ciclo: o que for registrado durante ele conta como novo.
             conhecidos = _ler_pendentes(caminho)
             # Sem a data confirmada, os ciclos são muitos, e quase todos só pedem a hora.
+            sem_repetir.ligado = not _data_confirmada(caminho)
             na_vez = time.monotonic() >= proximo_envio
             deu_certo = sincronizar(configuracao, mesmo_sem_pendentes=na_vez)
             if na_vez and deu_certo:

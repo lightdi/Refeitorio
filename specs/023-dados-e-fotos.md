@@ -1,7 +1,7 @@
 # 023: API que entrega alunos, cardápios e fotos
 
 - **Fase:** 3
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 022
 - **Pode ser paralelo com:** 025, 029
 

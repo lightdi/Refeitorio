@@ -1,7 +1,7 @@
 # 030: cardápio da semana
 
 - **Fase:** 3
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 029
 - **Pode ser paralelo com:** 023, 025, 026, 027
 

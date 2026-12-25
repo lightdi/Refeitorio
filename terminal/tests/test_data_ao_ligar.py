@@ -43,6 +43,8 @@ AGORA = ULTIMO + timedelta(days=1)
 # Como liga um TV Box sem bateria no relógio.
 SEM_BATERIA = datetime(1970, 1, 1, 0, 0, 30, tzinfo=timezone.utc)
 CENTO_E_VINTE_DIAS = timedelta(days=120)
+# Dos 120 dias até 5 anos, pede confirmação: está nos testes do spec 024.
+ALEM_DE_5_ANOS = timedelta(days=1828)
 SEGUNDO = timedelta(seconds=1)
 MINUTO = timedelta(minutes=1)
 
@@ -213,7 +215,8 @@ def conferir_sucesso(resposta):
 def conferir_pede_volta(resposta, ate):
     assert resposta.status_code == 409, resposta.get_data(as_text=True)
     corpo = resposta.get_json()
-    assert set(corpo) == {"erro", "precisa_confirmar", "ate"}
+    assert set(corpo) == {"erro", "precisa_confirmar", "motivo", "ate"}
+    assert corpo["motivo"] == "volta"
     assert corpo["precisa_confirmar"] is True
     assert isinstance(corpo["erro"], str) and corpo["erro"].strip()
     conferir_instante(corpo["ate"], ate)
@@ -446,7 +449,7 @@ def test_ca03_data_depois_da_maxima_nao_pode_ser_confirmada(
     caminho, cliente, hora, origem
 ):
     origem(caminho, ULTIMO)
-    hora["agora"] = ULTIMO + CENTO_E_VINTE_DIAS + SEGUNDO
+    hora["agora"] = ULTIMO + ALEM_DE_5_ANOS
 
     assert ler_relogio(cliente)["pode_confirmar"] is False
     conferir_erro(confirmar(cliente), 409)
@@ -549,7 +552,10 @@ def test_ca03_com_historico_antigo_os_120_dias_contam_da_data_fixa(
 
     maxima = DATA_FIXA + CENTO_E_VINTE_DIAS
     assert ler_limites(cliente) == [DATA_FIXA, maxima]
-    conferir_erro(ajustar(cliente, maxima + MINUTO), 409)
+    # Um minuto a mais já é parada longa (spec 024).
+    recusa = ajustar(cliente, maxima + MINUTO)
+    assert (recusa.status_code, recusa.get_json()["motivo"]) == (409, "parada_longa")
+    assert ajustador.chamadas == []
     conferir_sucesso(ajustar(cliente, maxima))
     assert ajustador.chamadas == [[escrever(maxima)]]
 
@@ -563,10 +569,10 @@ def test_ca03_com_historico_antigo_os_120_dias_contam_da_data_fixa(
     [
         DATA_FIXA - MINUTO,
         DATA_FIXA - timedelta(days=365),
-        ULTIMO + CENTO_E_VINTE_DIAS + MINUTO,
-        ULTIMO + timedelta(days=365),
+        ULTIMO + ALEM_DE_5_ANOS,
+        ULTIMO + timedelta(days=3650),
     ],
-    ids=["minuto_antes", "ano_anterior", "minuto_depois", "ano_errado"],
+    ids=["minuto_antes", "ano_anterior", "alem_de_5_anos", "decada_errada"],
 )
 @pytest.mark.parametrize(
     "outros", [{}, {"confirmar_volta": False}, {"confirmar_volta": True}],
@@ -1365,16 +1371,18 @@ def test_ca09_voltar_confirmando_ajusta_libera_e_muda_so_a_minima(
     conferir_liberado(cliente)
 
 
-def test_ca09_voltar_nao_apaga_nem_altera_registro_ou_sincronizacao(
+def test_ca09_voltar_nao_altera_registro_enviado_nem_sincronizacao(
     caminho, enganado
 ):
+    # Os não enviados vão para `registro_incerto`: testes do spec 024.
     sincronizar_em(caminho, ENGANO)
-    antes = ler_registros(caminho)
+    enviados = [r for r in ler_registros(caminho) if r["enviado"]]
+    assert len(enviados) == 2
 
     conferir_pede_volta(ajustar(enganado, CERTA), ENGANO)
     conferir_sucesso(voltar(enganado, CERTA))
 
-    assert ler_registros(caminho) == antes
+    assert ler_registros(caminho) == enviados
     assert consultar(
         caminho, "SELECT valor FROM configuracao WHERE chave = 'ultima_sincronizacao'"
     ) == [(ENGANO.isoformat(),)]
@@ -1490,6 +1498,8 @@ def test_ca10_registro_refeito_na_mesma_linha_sobe_a_minima(
     caminho, enganado, ligar, boot, hora, horas, vai_comer
 ):
     # Chegou de verdade o dia em que alguém já tinha registrado por engano.
+    # Enviado, porque só esse continua na mesma linha depois da volta (spec 024).
+    executar(caminho, "UPDATE registro SET enviado = 1")
     refeito = ENGANO - timedelta(days=1) + timedelta(hours=horas)
     conferir_sucesso(voltar(enganado, CERTA))
     ids = [registro["id"] for registro in ler_registros(caminho)]

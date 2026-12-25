@@ -710,26 +710,70 @@ def incerto_guardado(aluno, terminal, resultado=None):
     return guardado
 
 
+MUDANCAS = {
+    "mais-novo": MEIO_DIA + MINUTO,
+    "mais-novo-de-outro-dia": AMANHA,
+    "mais-antigo": MEIO_DIA - MINUTO,
+    "mais-antigo-de-outro-dia": MEIO_DIA - timedelta(days=1),
+}
+OUTRA_HORA = pytest.mark.parametrize("em", MUDANCAS.values(), ids=MUDANCAS)
+
+
 @SITUACOES
-@INCERTA
-@pytest.mark.parametrize(
-    "em",
-    [MEIO_DIA, MEIO_DIA - MINUTO, MEIO_DIA - timedelta(days=1)],
-    ids=["igual", "mais-antigo", "mais-antigo-de-outro-dia"],
-)
-def test_ca01_incerto_igual_ou_mais_antigo_e_aceito_e_nada_muda(
-    terminal, aluno, em, incerta, resultado
+@pytest.mark.parametrize("em", list(MUDANCAS.values())[2:], ids=list(MUDANCAS)[2:])
+def test_ca01_incerto_mais_antigo_que_o_guardado_e_aceito_e_nada_muda(
+    terminal, aluno, em, resultado
 ):
     guardado = incerto_guardado(aluno, terminal, resultado)
     antes = tudo()[:2]
+    enviado = registro(aluno, em, id=str(guardado.pk), data_incerta=True, vai_comer=False)
+
+    conferir(enviar(enviado), aceitos=[enviado])
+
+    assert tudo()[:2] == antes
+
+
+@SITUACOES
+@INCERTA
+@pytest.mark.parametrize("escrito_em", [FORTALEZA, fuso.utc], ids=["fortaleza", "utc"])
+def test_ca06_mesma_hora_reenviada_quando_o_dia_errado_chega_nao_conta(
+    terminal, aluno, escrito_em, incerta, resultado
+):
+    """Gravado com a data de 24/01 por engano e reenviado em 24/01.
+
+    A hora já não está no futuro, mas o dia continua errado.
+    """
+    # Chegou um mês antes da hora que o terminal gravou.
+    guardado = gravado(
+        aluno, terminal, modelo=RegistroIncerto, recebido_em=MEIO_DIA - timedelta(days=30)
+    )
+    if resultado:
+        resolver(resultado)
+    antes = tudo()[:2]
     enviado = registro(
-        aluno, em, id=str(guardado.pk), data_incerta=incerta, vai_comer=em == MEIO_DIA
+        aluno, MEIO_DIA.astimezone(escrito_em), id=str(guardado.pk), data_incerta=incerta
     )
 
     for _ in range(2):
         conferir(enviar(enviado), aceitos=[enviado])
 
     assert tudo()[:2] == antes
+
+
+def test_ca06_relogio_adiantado_e_depois_corrigido_para_tras(terminal, aluno):
+    """O caminho inteiro pela API: a hora certa é menor que a errada."""
+    agora = timezone.now()
+    adiantado = registro(aluno, agora + timedelta(days=30))
+    conferir(enviar(adiantado), aceitos=[adiantado])
+    assert linhas() == []
+    corrigido = registro(aluno, agora - MINUTO, id=adiantado["id"])
+
+    conferir(enviar(corrigido), aceitos=[corrigido])
+
+    assert linhas(RegistroIncerto) == []
+    lido = Registro.objects.get()
+    assert (str(lido.pk), lido.registrado_em) == (adiantado["id"], agora - MINUTO)
+    assert lido.data.isoformat() == corrigido["data"]
 
 
 @pytest.mark.parametrize("em", [MEIO_DIA + MINUTO, AMANHA], ids=["mesmo-dia", "outro-dia"])
@@ -762,8 +806,8 @@ def test_ca06_guardado_que_volta_no_futuro_continua_incerto(terminal, aluno):
     assert RegistroIncerto.objects.get().registrado_em == em
 
 
-@pytest.mark.parametrize("em", [MEIO_DIA + MINUTO, AMANHA], ids=["mesmo-dia", "outro-dia"])
-def test_ca06_guardado_que_volta_certo_e_mais_novo_vai_para_registro(
+@OUTRA_HORA
+def test_ca06_guardado_que_volta_certo_com_outra_hora_vai_para_registro(
     terminal, aluno, bia, em
 ):
     guardado = incerto_guardado(aluno, terminal)
@@ -780,32 +824,43 @@ def test_ca06_guardado_que_volta_certo_e_mais_novo_vai_para_registro(
 
 
 @pytest.mark.parametrize(
+    "em", [AMANHA, MEIO_DIA - timedelta(days=1)], ids=["hora-maior", "hora-menor"]
+)
+@pytest.mark.parametrize(
     "diferenca", [-MINUTO, 0 * MINUTO, MINUTO], ids=["antigo", "igual", "novo"]
 )
 def test_ca06_guardado_que_volta_certo_e_ja_ha_registro_na_chave(
-    terminal, outro_terminal, aluno, diferenca
+    terminal, outro_terminal, aluno, diferenca, em
 ):
     """Sai dos incertos nos três casos. Em `Registro`, vale o mais recente."""
     guardado = incerto_guardado(aluno, terminal)
-    gravado(aluno, outro_terminal, AMANHA + diferenca)
+    gravado(aluno, outro_terminal, em + diferenca)
     antes = linhas()
-    enviado = registro(aluno, AMANHA, id=str(guardado.pk), vai_comer=False)
+    enviado = registro(aluno, em, id=str(guardado.pk), vai_comer=False)
 
     conferir(enviar(enviado), aceitos=[enviado])
 
     assert linhas(RegistroIncerto) == []
     if diferenca < 0 * MINUTO:
         lido = Registro.objects.get()
-        assert (lido.registrado_em, lido.vai_comer) == (AMANHA, False)
+        assert (lido.registrado_em, lido.vai_comer) == (em, False)
         assert (lido.terminal, lido.refeitorio) == (terminal, terminal.refeitorio)
     else:
         assert linhas() == antes
 
 
-@INCERTA
-@pytest.mark.parametrize("em", [MEIO_DIA + MINUTO, AMANHA], ids=["mesmo-dia", "outro-dia"])
+@pytest.mark.parametrize(
+    ("incerta", "em"),
+    [
+        *(pytest.param(False, em, id=f"certo-{nome}") for nome, em in MUDANCAS.items()),
+        *(
+            pytest.param(True, em, id=f"incerto-{nome}")
+            for nome, em in list(MUDANCAS.items())[:2]
+        ),
+    ],
+)
 @pytest.mark.parametrize("resultado", RESULTADOS)
-def test_ca05_resolvido_que_volta_mais_novo_e_recusado(
+def test_ca05_resolvido_que_volta_mudado_e_recusado(
     terminal, aluno, bia, em, incerta, resultado
 ):
     guardado = incerto_guardado(aluno, terminal, resultado)

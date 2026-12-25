@@ -312,6 +312,10 @@ COMECOS = {
     "no-cabecalho": b"HTTP/1.1 200 OK\r\nX-Demora: ",
     # HTTP/1.1, como o Caddy: a conexão serviria para outros pedidos.
     "no-corpo": b"HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n{",
+    # O Python esquece o soquete ao ler este cabeçalho, mas continua lendo o corpo.
+    "fecha": (
+        b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 100000\r\n\r\n{"
+    ),
 }
 
 

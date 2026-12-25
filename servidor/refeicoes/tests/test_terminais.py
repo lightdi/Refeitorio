@@ -5,13 +5,17 @@ O token só é gerado pela tela, como o superusuário faz.
 """
 
 import hashlib
+import html
 import logging
 import math
 import random
 import re
 import threading
 import time
+import unicodedata
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone as fuso
+from html.parser import HTMLParser
 
 import pytest
 from django.contrib.sessions.models import Session
@@ -20,6 +24,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from cadastros.excecoes import RegraDeCadastro
 from cadastros.models import Refeitorio
 from cadastros.tests.test_telas_cadastros import texto as texto_da_pagina
 from contas.tests.test_cadastro_de_usuarios import (
@@ -123,6 +128,48 @@ def terminal_do_token(token):
     return terminal_do_token(token)
 
 
+@contextmanager
+def falha_ao_gravar():
+    """Recusa a gravação de terminal e devolve os resumos que seriam gravados."""
+    resumos = set()
+
+    def falhar(execute, sql, params, many, context):
+        if sql.startswith("UPDATE") and Terminal._meta.db_table in sql:
+            resumos.update(re.findall(r"\b[0-9a-f]{64}\b", str(params)))
+            raise DatabaseError("falha fictícia")
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(falhar):
+        yield resumos
+
+
+def tokens_em(escrito, resumos):
+    """Acha, sem conhecer o token, os pedaços do texto que dão um dos resumos."""
+    pedacos = {
+        pedaco
+        for separadores in (r"[^\s'\"<>,;:()]+", r"[\w+/~-]+")
+        for pedaco in re.findall(separadores, escrito)
+    }
+    return [pedaco for pedaco in pedacos if resumo(pedaco) in resumos]
+
+
+def recusa(funcao, *args, **campos):
+    """Confere que a regra recusou sem mudar nada e devolve a mensagem."""
+    antes = retrato()
+    with pytest.raises(RegraDeCadastro) as erro:
+        funcao(*args, **campos)
+    assert retrato() == antes
+    mensagem = str(erro.value)
+    assert mensagem.strip()
+    return mensagem
+
+
+def salvar_terminal(objeto=None, **campos):
+    from refeicoes.services import salvar_terminal
+
+    return salvar_terminal(objeto, **campos)
+
+
 # CA-01: o token aparece uma vez
 
 
@@ -216,17 +263,9 @@ def test_ca02_erro_ao_gravar_nao_mostra_o_token_na_pagina_nem_no_log(
     antigo, _ = gerar(cliente, terminal)
     caplog.set_level(logging.DEBUG)
     caplog.set_level(logging.DEBUG, logger="django")
-    resumos = set()
-
-    def falhar(execute, sql, params, many, context):
-        if sql.startswith("UPDATE") and Terminal._meta.db_table in sql:
-            resumos.update(re.findall(r"\b[0-9a-f]{64}\b", str(params)))
-            raise DatabaseError("falha fictícia")
-        return execute(sql, params, many, context)
-
     cliente.raise_request_exception = False
     # O `atomic` desfaz só o envio que falhou, e o teste ainda consulta o banco.
-    with transaction.atomic(), connection.execute_wrapper(falhar):
+    with transaction.atomic(), falha_ao_gravar() as resumos:
         resposta = cliente.post(f"/terminais/{terminal.pk}/gerar-token/")
 
     assert resposta.status_code == 500
@@ -234,13 +273,39 @@ def test_ca02_erro_ao_gravar_nao_mostra_o_token_na_pagina_nem_no_log(
     novos = resumos - {resumo(antigo)}
     assert novos
     escrito = resposta.content.decode() + caplog.text
-    pedacos = {
-        pedaco
-        for separadores in (r"[^\s'\"<>,;:()]+", r"[\w+/~-]+")
-        for pedaco in re.findall(separadores, escrito)
-    }
-    assert not [p for p in pedacos if resumo(p) in novos]
+    assert not tokens_em(escrito, novos)
     assert terminal_do_token(antigo) == terminal
+
+
+@pytest.mark.parametrize("quando", ["ao-gravar", "ao-montar-a-pagina"])
+def test_ca02_pagina_de_erro_com_depurar_nao_mostra_o_token(
+    cliente, terminal, settings, monkeypatch, quando
+):
+    """Com DEPURAR=1, o Django mostra as variáveis de cada função da pilha."""
+    antigo, _ = gerar(cliente, terminal)
+    settings.DEBUG = True
+    cliente.raise_request_exception = False
+    rota = f"/terminais/{terminal.pk}/gerar-token/"
+
+    if quando == "ao-gravar":
+        with transaction.atomic(), falha_ao_gravar() as resumos:
+            resposta = cliente.post(rota)
+    else:
+
+        def falhar(usuario):
+            raise RuntimeError("falha fictícia")
+
+        monkeypatch.setattr("contas.menu.itens_do_menu", falhar)
+        resposta = cliente.post(rota)
+        resumos = {do_banco(terminal).resumo_do_token}
+
+    assert resposta.status_code == 500
+    pagina = html.unescape(resposta.content.decode())
+    assert "falha fictícia" in pagina
+    assert "Local vars" in pagina, "não é a página de erro com as variáveis"
+    novos = resumos - {resumo(antigo)}
+    assert novos
+    assert not tokens_em(pagina, novos)
 
 
 # CA-03: quando o token vale
@@ -305,6 +370,21 @@ def test_ca03_inativo_nao_ganha_token_que_valha(cliente):
     if resposta.status_code == 200:
         assert not [p for p in palavras(resposta) if terminal_do_token(p)]
     assert do_banco(inativo).ativo is False
+
+
+@pytest.mark.parametrize("anterior", ["", resumo("token-ficticio")], ids=["sem", "com"])
+def test_contrato_inativo_nao_gera_token_e_a_tela_manda_ativar(cliente, anterior):
+    from refeicoes.services import gerar_token
+
+    inativo = criar_terminal(ativo=False, resumo_do_token=anterior)
+    antes = retrato()
+
+    mensagem = recusa(gerar_token, inativo)
+    resposta = cliente.post(f"/terminais/{inativo.pk}/gerar-token/", follow=True)
+
+    assert re.search(r"\bativ(e|ar)\b", mensagem.lower())
+    assert mensagem in texto(resposta)
+    assert retrato() == antes
 
 
 @pytest.mark.parametrize("vazio", ["", " ", "\n", None], ids=repr)
@@ -652,6 +732,148 @@ def test_contrato_id_inexistente_da_404(cliente, terminal):
             assert resposta.status_code == 404
 
 
+# Refeitório inativo
+
+
+@pytest.fixture
+def encerrado():
+    return Refeitorio.objects.create(nome="Refeitório Encerrado", ativo=False)
+
+
+@pytest.mark.parametrize("acao", ["incluir", "trocar"])
+def test_contrato_refeitorio_inativo_e_recusado(cliente, terminal, encerrado, acao):
+    objeto = terminal if acao == "trocar" else None
+    rota = f"/terminais/{terminal.pk}/" if objeto else "/terminais/novo/"
+
+    recusa(salvar_terminal, objeto, nome="Nome Novo", refeitorio=encerrado, ativo=True)
+    antes = retrato()
+    resposta = cliente.post(rota, dados("Nome Novo", encerrado))
+
+    assert resposta.status_code == 200
+    assert LeitorDaPagina(resposta).campos["nome"] == {"Nome Novo"}
+    assert retrato() == antes
+
+
+@pytest.mark.parametrize("acao", ["incluir", "trocar"])
+def test_contrato_servico_confere_o_refeitorio_no_banco(terminal, acao):
+    """Quem chama leu o refeitório ativo, e ele foi inativado depois."""
+    lido = Refeitorio.objects.create(nome="Refeitório Novo")
+    Refeitorio.objects.filter(pk=lido.pk).update(ativo=False)
+    objeto = terminal if acao == "trocar" else None
+
+    recusa(salvar_terminal, objeto, nome="Nome Novo", refeitorio=lido, ativo=True)
+
+
+def test_contrato_refeitorio_atual_e_o_do_banco_e_nao_o_que_foi_lido(encerrado):
+    """Outra pessoa já tirou o terminal do refeitório inativo: ele não volta."""
+    lido = criar_terminal(refeitorio=encerrado)
+    novo = Refeitorio.objects.create(nome="Refeitório Novo")
+    Terminal.objects.filter(pk=lido.pk).update(refeitorio=novo)
+
+    recusa(salvar_terminal, lido, nome="Nome Novo", refeitorio=encerrado, ativo=True)
+
+
+@pytest.mark.parametrize("caminho", ["servico", "tela"])
+def test_contrato_refeitorio_atual_inativo_e_mantido_na_edicao(
+    cliente, encerrado, caminho
+):
+    terminal = criar_terminal(refeitorio=encerrado)
+    pagina = LeitorDaPagina(cliente.get(f"/terminais/{terminal.pk}/"))
+    assert pagina.campos["refeitorio"] == {str(encerrado.pk)}
+
+    if caminho == "servico":
+        salvar_terminal(terminal, nome="Nome Novo", refeitorio=encerrado, ativo=True)
+    else:
+        alterar(cliente, terminal, nome="Nome Novo")
+
+    lido = do_banco(terminal)
+    assert (lido.nome, lido.refeitorio) == ("Nome Novo", encerrado)
+
+
+# Nome com acento escrito de dois jeitos
+
+
+@pytest.mark.parametrize("formas", [("NFC", "NFD"), ("NFD", "NFC")], ids="-".join)
+@pytest.mark.parametrize("nome", ["Fila Área", "FILA ÁREA"])
+def test_contrato_acento_escrito_de_outro_jeito_e_o_mesmo_nome(
+    cliente, terminal, formas, nome
+):
+    gravado, digitado = (
+        unicodedata.normalize(forma, texto_do_nome)
+        for forma, texto_do_nome in zip(formas, ("Fila Área", nome))
+    )
+    campos = {"refeitorio": terminal.refeitorio, "ativo": True}
+    salvar_terminal(nome=gravado, **campos)
+
+    assert "já existe" in recusa(salvar_terminal, nome=digitado, **campos).lower()
+    antes = retrato()
+    resposta = cliente.post("/terminais/novo/", dados(digitado))
+    assert "já existe" in texto(resposta).lower()
+    assert retrato() == antes
+
+
+# Confirmação, sem JavaScript
+
+
+class LeitorDosEnvios(HTMLParser):
+    """Para cada formulário, o texto do `<details>` fechado em que está, ou None."""
+
+    def __init__(self, resposta):
+        super().__init__()
+        assert resposta.status_code == 200
+        self.scripts = 0
+        self._aviso = None
+        self._envios = []
+        self.feed(resposta.content.decode())
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "details":
+            assert "open" not in attrs, "o aviso já vem aberto"
+            self._aviso = []
+        elif tag == "form":
+            self._envios.append((attrs.get("action"), self._aviso))
+        elif tag == "script":
+            self.scripts += 1
+
+    def handle_endtag(self, tag):
+        if tag == "details":
+            self._aviso = None
+
+    def handle_data(self, data):
+        if self._aviso is not None:
+            self._aviso.append(data)
+
+    def avisos(self, rota):
+        return [
+            aviso if aviso is None else " ".join(" ".join(aviso).split())
+            for action, aviso in self._envios
+            if action == rota
+        ]
+
+
+def avisos(cliente, terminal, acao):
+    leitor = LeitorDosEnvios(cliente.get(f"/terminais/{terminal.pk}/"))
+    assert leitor.scripts == 0
+    return leitor.avisos(f"/terminais/{terminal.pk}/{acao}/")
+
+
+@pytest.mark.parametrize("acao", ["gerar-token", "revogar-token"])
+def test_contrato_com_token_a_acao_pede_confirmacao_com_o_nome(cliente, acao):
+    terminal = criar_terminal("Fila Confirmada", resumo_do_token=resumo("token-ficticio"))
+
+    [aviso] = avisos(cliente, terminal, acao)
+
+    assert aviso is not None, "o primeiro clique já envia"
+    assert "Fila Confirmada" in aviso
+    assert "sem sincronizar" in aviso
+    assert ".env" in aviso
+
+
+def test_contrato_primeiro_token_nao_pede_confirmacao(cliente, terminal):
+    assert avisos(cliente, terminal, "gerar-token") == [None]
+
+
 # Dois envios ao mesmo tempo
 
 
@@ -721,3 +943,59 @@ def test_ca03_editar_durante_a_revogacao_nao_traz_o_token_de_volta(cliente, term
     confere_ida_para(resposta, "/terminais/")
     assert do_banco(terminal).nome == "Nome Novo"
     assert terminal_do_token(token) is None
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("acao", ["incluir", "trocar"])
+def test_contrato_refeitorio_inativado_durante_o_envio_e_recusado(
+    cliente, terminal, acao
+):
+    """O formulário ainda o vê ativo; quem recusa é o serviço, ao gravar."""
+    novo = Refeitorio.objects.create(nome="Refeitório Novo")
+    rota = f"/terminais/{terminal.pk}/" if acao == "trocar" else "/terminais/novo/"
+    antes = retrato()
+
+    resposta = enviar_durante(
+        cliente,
+        rota,
+        dados("Nome Novo", novo),
+        lambda: Refeitorio.objects.filter(pk=novo.pk).update(ativo=False),
+    )
+
+    assert resposta.status_code == 200
+    assert retrato() == antes
+    objeto = terminal if acao == "trocar" else None
+    mensagem = recusa(
+        salvar_terminal, objeto, nome="Nome Novo", refeitorio=novo, ativo=True
+    )
+    assert mensagem in texto(resposta)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_contrato_refeitorio_atual_inativado_durante_o_envio_e_mantido(
+    cliente, terminal
+):
+    atual = terminal.refeitorio
+
+    resposta = enviar_durante(
+        cliente,
+        f"/terminais/{terminal.pk}/",
+        dados("Nome Novo", atual),
+        lambda: Refeitorio.objects.filter(pk=atual.pk).update(ativo=False),
+    )
+
+    confere_ida_para(resposta, "/terminais/")
+    assert (do_banco(terminal).nome, do_banco(terminal).refeitorio) == ("Nome Novo", atual)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_contrato_terminal_inativado_durante_o_envio_nao_gera_token(cliente, terminal):
+    resposta = enviar_durante(
+        cliente,
+        f"/terminais/{terminal.pk}/gerar-token/",
+        {},
+        lambda: Terminal.objects.filter(pk=terminal.pk).update(ativo=False),
+    )
+
+    assert resposta.status_code < 400
+    assert do_banco(terminal).resumo_do_token == ""

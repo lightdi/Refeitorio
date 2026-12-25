@@ -27,6 +27,8 @@ Com internet, ninguém precisa confirmar a data, e os almoços feitos com a hora
 - A data fica confirmada nesta ligada depois do ajuste, ou logo, se ele não for preciso.
 - Corrigir duas vezes dá no mesmo. Registro feito durante o ajuste também sai certo.
 - **`id` novo:** `registrar` e `desfazer` dão outro `id` à linha que veio de outra ligada. Senão, um almoço de hoje gravado por cima do de ontem, com o relógio um dia atrasado, seria recusado pelo servidor para sempre.
+- **Aparelho ligado de um dia para o outro com a hora errada:** se a linha desta ligada mudou pela última vez há 12 horas ou mais, pelo tempo ligado, `registrar` e `desfazer` também dão outro `id`. A antiga, se ainda não foi enviada, vai para `registro_incerto`, e a correção a devolve ao dia certo.
+- **Hora que não volta:** quando a nova hora ficaria até 60 segundos antes da hora da linha que muda, `registrar` e `desfazer` gravam a da linha mais 1 milésimo. O ajuste arredonda para o minuto e pode atrasar o relógio em até 30 segundos, e sem isso o servidor ignoraria a mudança.
 - **Perda aceita:** se o almoço de ontem ainda não foi enviado, o relógio liga um dia atrasado, alguém confirma, e o aluno desfaz e registra de novo, o de ontem é substituído pelo de hoje.
 - **Sem data confirmada:** a cada 5 segundos vai só o pedido da hora. O envio acontece se houver pendentes ou a cada 5 minutos.
 - **Script que falha:** a correção e o envio acontecem do mesmo jeito, porque não dependem do relógio, e cada ciclo tenta o ajuste de novo. A data não é confirmada, e a tela de ajuste continua disponível. Se alguém já tinha confirmado, o terminal segue como estava.

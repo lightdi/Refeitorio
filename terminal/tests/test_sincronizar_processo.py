@@ -50,16 +50,28 @@ NUNCA = 300
 
 
 @pytest.fixture
-def rotina(abrir_processo, configuracao):  # noqa: F811
+def rotina(abrir_processo, configuracao, servidor):  # noqa: F811
     """Abre a rotina. Sem prazos, é o comando de verdade."""
+    abertas = []
 
     def abrir(ambiente=None, **prazos):
         argumentos = ["-m", "refeitorio_terminal.sincronizar"]
         if prazos:
             argumentos = ["-c", COM_PRAZOS, json.dumps(prazos)]
-        return abrir_processo(*argumentos, **configuracao | (ambiente or {}))
+        abertas.append(abrir_processo(*argumentos, **configuracao | (ambiente or {})))
+        return abertas[-1]
 
-    return abrir
+    yield abrir
+    # `abrir_processo` mata, logo depois, as que ainda estão abertas.
+    for processo, _ in abertas:
+        if processo.poll() is None:
+            servidor.anunciar_morte()
+
+
+def interromper(servidor, processo, sinal=signal.SIGKILL):  # noqa: F811
+    """Todo sinal passa por aqui, para o servidor saber que foi de propósito."""
+    servidor.anunciar_morte()
+    processo.send_signal(sinal)
 
 
 def esperar_saida(processo, registro):
@@ -248,7 +260,7 @@ def test_contrato_foto_que_nao_coube_no_disco_nao_vale_e_e_baixada_depois(
     )
     assert not (fotos / nome).exists()
     assert DANTAS in matriculas(caminho)
-    apertada[0].kill()
+    interromper(servidor, apertada[0])
     apertada[0].wait(timeout=PRAZO)
 
     com_espaco = rotina()
@@ -278,7 +290,7 @@ def test_contrato_rotina_morta_nao_impede_a_proxima(caminho, servidor, rotina):
     # Tomada puxada: nada foi desfeito com calma.
     primeira = rotina()
     esperar(lambda: servidor.envios, *primeira, "sincronizar ao iniciar")
-    primeira[0].kill()
+    interromper(servidor, primeira[0])
     primeira[0].wait(timeout=PRAZO)
     ids = semear(caminho)
 
@@ -300,7 +312,7 @@ def test_ca03_interrompida_no_meio_do_ciclo_o_reenvio_nao_perde_nem_duplica(
     processo, registro = rotina(PRAZO_DA_REDE=3, INTERVALO=NUNCA)
     esperar(lambda: servidor.envios, processo, registro, "chamar o servidor")
 
-    processo.send_signal(sinal)
+    interromper(servidor, processo, sinal)
     esperar_saida(processo, registro)
 
     assert "Traceback" not in registro.read_text()
@@ -320,7 +332,7 @@ def test_contrato_sigterm_entre_ciclos_encerra_logo(servidor, rotina):
     time.sleep(0.3)
 
     comeco = time.monotonic()
-    processo.terminate()
+    interromper(servidor, processo, signal.SIGTERM)
     esperar_saida(processo, registro)
 
     assert time.monotonic() - comeco < 3

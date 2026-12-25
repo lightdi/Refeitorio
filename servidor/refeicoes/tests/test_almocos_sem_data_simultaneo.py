@@ -6,6 +6,7 @@ Com transações e conexões de verdade. Todos os dados são fictícios.
 import re
 import threading
 import time
+import uuid
 
 import pytest
 from django.db import DatabaseError, OperationalError, connection, transaction
@@ -112,8 +113,10 @@ def ao_mesmo_tempo(*funcoes):
     return [aberto.fim() for aberto in abertos]
 
 
-def durante(mudar, funcao):
+def durante(mudar, funcao, depois=lambda: None):
     """Roda a função enquanto `mudar` já gravou e ainda não confirmou.
+
+    `depois` grava mais, na mesma transação, quando a função já está esperando.
 
     A confirmação só vem quando a função terminou ou está parada nesta transação.
     """
@@ -130,6 +133,7 @@ def durante(mudar, funcao):
             )
             esperando = cursor.fetchone()[0]
             time.sleep(0.01)
+        depois()
     return aberto.fim()
 
 
@@ -269,6 +273,34 @@ def test_ca02_terminal_envia_os_mesmos_alunos_ao_mesmo_tempo(
 
 def resultados_de(guardado):
     return RegistroIncerto.objects.get(pk=guardado.pk).resultado
+
+
+def test_ca02_grava_na_ordem_da_chave_como_o_022(
+    cliente, terminal, outro_terminal, turma  # noqa: F811
+):
+    """O outro envio grava o primeiro aluno e, com a confirmação esperando, os demais.
+
+    Se a confirmação já tivesse gravado algum deles, um esperaria pelo outro.
+    """
+    alunos = alunos_ficticios(turma, 8)
+    for n, aluno in enumerate(alunos):  # noqa: F811
+        # O `id`, a chegada e a hora vão na ordem contrária à da matrícula.
+        incerto(
+            aluno, terminal, ERRADO - MINUTO * n, id=uuid.UUID(int=100 - n),
+            recebido_em=ERRADO - MINUTO * n,
+        )
+    segundo = pedir(cliente, o_grupo(cliente), CERTO)
+    em = no_dia(CERTO, ERRADO + MINUTO)
+
+    durante(
+        lambda: gravado(alunos[0], outro_terminal, em),
+        lambda: confirmar(cliente, segundo),
+        lambda: [gravado(aluno, outro_terminal, em) for aluno in alunos[1:]],
+    )
+
+    assert {r["registrado_em"] for r in linhas()} == {em}
+    assert len(linhas()) == len(alunos)
+    assert set(resultados().values()) == {"repetido"}
 
 
 # Enquanto o terminal envia o mesmo incerto

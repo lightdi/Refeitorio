@@ -111,3 +111,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 RELATORIO_LIMITE_QUASE_NUNCA = int(
     os.environ.get("RELATORIO_LIMITE_QUASE_NUNCA") or "20"
 )
+
+# Só acrescenta: cada exportação de dados de aluno sai no console. O resto é o do Django.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"relatorios.views_dia": {"handlers": ["console"], "level": "INFO"}},
+}

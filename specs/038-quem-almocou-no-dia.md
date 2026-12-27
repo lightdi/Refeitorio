@@ -12,11 +12,11 @@ O responsável confere, por dia, quem almoçou, em que refeitório e a que horas
 ## Contrato
 
 - `GET /almocos/` (`quem_almocou`), no menu como "Quem almoçou", só para o perfil Alunos e o superusuário.
-- **Filtros** na URL: `dia`, `refeicao`, `refeitorio` e `turma`. Sem nada, hoje, almoço. Dia inválido ou no futuro mostra a mensagem, sem erro 500.
-- Tabela em ordem de nome: nome, matrícula, curso e turma do dia, refeitório e hora. Acima dela, o total e os botões de dia anterior e seguinte.
+- **Filtros** na URL: `dia`, `refeicao`, `refeitorio` e `turma`. Sem nada, hoje, almoço. Dia inválido ou no futuro, refeição desconhecida, refeitório ou turma que não existe, ou filtro repetido no endereço: a tela explica e não lista ninguém, sem erro 500. O Excel, nesses casos, volta para a tela com a mesma mensagem, para nunca exportar mais alunos do que o pedido.
+- Tabela em ordem de nome: nome, matrícula, curso e turma do dia, refeitório e hora. Acima dela, o total e os botões de dia anterior e seguinte, que mantêm os outros filtros. Em hoje, não há dia seguinte.
 - `GET /almocos/excel/` (`quem_almocou_excel`), com os mesmos filtros e as mesmas colunas. Matrícula como texto. Texto que começa com `=`, `+`, `-` ou `@` nunca vira fórmula. O arquivo é gerado na hora e não fica no servidor.
 - Antes do botão de exportar, a tela lembra que o arquivo tem dados de menores e não deve ser repassado.
-- Cada exportação fica no log do servidor com o usuário, o dia e a quantidade de linhas, sem nome nem matrícula de aluno.
+- Cada exportação fica no log do servidor com o usuário, o dia e a quantidade de linhas, sem nome nem matrícula de aluno. O `LOGGING` do projeto passa a mostrar esse registro, em INFO.
 - As respostas saem com `Cache-Control: no-store`.
 
 ## Critérios de aceite
@@ -31,7 +31,7 @@ O responsável confere, por dia, quem almoçou, em que refeitório e a que horas
 ## Arquivos
 
 - Criar: `servidor/relatorios/` (`views_dia.py`, `urls_dia.py`, `planilha_dia.py`), `servidor/templates/relatorios/dia.html`
-- Alterar: `servidor/config/urls.py`, o menu
+- Alterar: `servidor/config/urls.py`, `servidor/config/settings.py`, o menu
 
 ## Fora deste spec
 

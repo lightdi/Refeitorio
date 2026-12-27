@@ -1,0 +1,8 @@
+{# O primeiro clique só abre o aviso; o segundo envia. Recebe `terminal`, `rota`, `acao` e `confirmar`. #}
+<details name="token">
+  <summary class="btn btn-secondary">{{ acao }}</summary>
+  <div class="alert alert-warning mt-2 d-flex flex-column align-items-start gap-3">
+    <p class="m-0"><strong class="nome">{{ terminal.nome }}</strong> fica sem sincronizar até receber o token novo no <code class="text-reset">.env</code> do aparelho. O token atual deixa de valer na hora.</p>
+    <form method="post" action="{% url rota terminal.pk %}">{% csrf_token %}<button class="btn btn-primary">{{ confirmar }}</button></form>
+  </div>
+</details>

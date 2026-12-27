@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block titulo %}Não foi possível enviar{% endblock %}
+{% block conteudo %}
+<h1>Não foi possível enviar</h1>
+<p class="m-0">A página ficou aberta por muito tempo ou o navegador bloqueou os cookies. Nada foi gravado. Volte, atualize a página e tente de novo.</p>
+<div><a class="btn btn-primary" href="{% url 'painel' %}">Ir para o painel</a></div>
+{% endblock %}

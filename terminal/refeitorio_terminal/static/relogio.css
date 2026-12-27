@@ -1,0 +1,38 @@
+/* Tela da data ao ligar. As cores, o cabeçalho e as caixas vêm de tela.css. */
+
+.data { padding-top: 1.5rem; align-items: center; justify-content: center; }
+.espera { font-size: 1.75rem; font-weight: 600; text-align: center; }
+
+.cartao {
+  width: 100%;
+  max-width: 78rem;
+  padding: 2rem 2.5rem;
+  border-radius: .875rem;
+  background: #FFFFFF;
+  text-align: center;
+}
+.chamada { font-size: 1.875rem; line-height: 1.35; font-weight: 600; color: #4B5A50; }
+.agora { margin: 1rem 0 2.5rem; font-size: 4.25rem; font-size: min(4.25rem, 4.9vw); line-height: 1.25; font-weight: 800; }
+.agora span { display: block; }
+.cartao .erro { margin: 0 0 1.25rem; }
+.cartao .botoes { max-width: 56rem; margin: 0 auto; }
+
+.secundario { flex: 1 1 0; border: 2px solid #186B2E; background: #FFFFFF; color: #186B2E; font-size: 1.625rem; font-weight: 700; }
+/* Sem "Está certo", só resta ajustar. */
+.secundario.unico { background: #186B2E; color: #FFFFFF; }
+
+.escolhida { font-size: 2rem; line-height: 1.25; font-weight: 800; }
+.campos { margin: 1.25rem auto; display: flex; justify-content: center; }
+.campo { flex: 1 1 0; max-width: 11rem; margin: 0 .5rem; }
+.campo-mes { flex-grow: 1.5; max-width: 16.5rem; }
+.campo-hora { margin-left: 2.5rem; }
+.campo-nome { margin-bottom: .375rem; font-size: 1.25rem; font-weight: 600; color: #4B5A50; }
+.campo-valor { font-size: 2.5rem; line-height: 4.25rem; font-weight: 800; white-space: nowrap; }
+.campo .passo { width: 100%; touch-action: none; }
+.campo .passo:active { background: #0F4A1F; }
+
+#ajustar .botoes button { height: 5rem; }
+/* O lugar do erro fica guardado: se os botões andassem, o toque erraria o alvo. */
+#erro-ajustar { min-height: 1.35em; }
+#erro-ajustar[hidden] { display: block !important; visibility: hidden; }
+#data-volta { font-size: 1.75rem; }

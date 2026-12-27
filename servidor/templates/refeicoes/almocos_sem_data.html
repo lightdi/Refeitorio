@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Almoços sem data{% endblock %}
+{% block conteudo %}
+<div><h1>Almoços sem data</h1>{% if grupos %}<p class="m-0 text-secondary">Nada é gravado antes de você confirmar.</p>{% endif %}</div>
+{% if grupos %}
+<div class="alert alert-warning"><strong>O relógio do terminal estava errado quando estes almoços foram registrados.</strong> Eles ainda não contam. Informe o dia em que aconteceram. Se não der para saber, descarte. “Cancelamento” é quando o aluno tocou em “Desfazer”.</div>
+{% for grupo in grupos %}
+<section class="card"><div class="card-body d-flex flex-column gap-3">
+  {% include "refeicoes/grupo_sem_data.html" %}
+  <form method="post" class="formulario">
+    {% csrf_token %}
+    <input type="hidden" name="prova" value="{{ grupo.prova }}">
+    <div>
+      <label class="form-label" for="dia-{{ forloop.counter }}">Em que dia aconteceram?</label>
+      <input class="form-control" type="date" name="dia" id="dia-{{ forloop.counter }}" min="{{ primeiro|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}" required>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-primary" name="acao" value="informar">Usar este dia</button>
+      <button class="btn btn-secondary" name="acao" value="descartar" formnovalidate>Descartar</button>
+    </div>
+  </form>
+</div></section>
+{% endfor %}
+{% else %}
+<div class="card"><div class="card-body">Nenhum almoço esperando a data.</div></div>
+{% endif %}
+{% endblock %}

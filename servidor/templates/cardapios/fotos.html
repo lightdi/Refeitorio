@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Fotos do cardápio{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <div><h1>Fotos do cardápio</h1><p class="m-0 text-secondary">Fotos de pratos para usar nos cardápios.</p></div>
+  <a class="btn btn-primary" href="{% url 'foto_nova' %}">Nova foto</a>
+</div>
+{% if fotos %}
+<ul class="list-unstyled m-0 d-grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(150px, 1fr))">
+  {% for foto in fotos %}
+  <li class="card overflow-hidden">
+    <img class="w-100 object-fit-cover bg-body" style="aspect-ratio: 8 / 5" src="{% url 'arquivo_da_foto' foto.resumo %}" alt="" loading="lazy">
+    <div class="d-flex flex-column flex-grow-1 gap-2 p-3">
+      <div class="flex-grow-1 fw-semibold nome">{{ foto.descricao }}{% if not foto.ativo %} <span class="badge text-bg-secondary">Inativa</span>{% endif %}</div>
+      <a class="btn btn-secondary" href="{% url 'foto' foto.pk %}" aria-label="Editar foto {{ foto.descricao }}">Editar</a>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card"><div class="card-body">Nenhuma foto cadastrada.</div></div>
+{% endif %}
+{% endblock %}

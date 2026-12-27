@@ -1,0 +1,68 @@
+{# Edição de um dia. Recebe `edicao`, `refeicao` e `url_da_semana`. #}
+{% load static %}
+<section class="card" id="edicao"><div class="card-body d-flex flex-column gap-3">
+  <h2>{{ refeicao.label }} de {{ edicao.nome }}, {{ edicao.data|date:"d/m" }}</h2>
+  {% if edicao.recusa %}
+  <div class="alert alert-danger" role="alert">
+    {{ edicao.recusa }}
+    {% if edicao.conflito %}
+    <p class="mt-2 mb-0 nome"><strong>Gravado agora:</strong> {% for linha in edicao.gravado.itens.all %}{{ linha.item.nome }}{% if not forloop.last %}, {% endif %}{% empty %}nada, o cardápio foi excluído{% endfor %}.{% if edicao.gravado %} <strong>Foto:</strong> {% firstof edicao.gravado.foto.descricao "sem foto" %}.{% endif %}</p>
+    <p class="mt-2 mb-0">Abaixo está o que você tinha escolhido. Se salvar de novo, ele fica no lugar do que está gravado.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if edicao.passou %}<div class="alert alert-warning"><strong>Este dia já passou.</strong> Os relatórios usam o que foi servido: mude só para corrigir.</div>{% endif %}
+
+  {# Sem `autocomplete`, o navegador não traz de volta uma versão antiga ao recarregar. #}
+  <form method="post" action="{% url 'salvar_cardapio' edicao.data refeicao.value %}#edicao" id="editar-cardapio" class="edicao" autocomplete="off"{% if edicao.recusa %} data-nao-salvo{% endif %}>
+    {% csrf_token %}
+    <input type="hidden" name="versao" value="{{ edicao.versao }}">
+    <div class="edicao-itens">
+      <h3 id="titulo-itens">Itens, na ordem em que aparecem na tela</h3>
+      <ol class="escolhidos" aria-labelledby="titulo-itens">
+        {% for item in edicao.itens %}{% include "cardapios/item_escolhido.html" %}{% endfor %}
+      </ol>
+      <p class="sem-itens m-0 text-secondary"{% if edicao.itens %} hidden{% endif %}>Nenhum item escolhido.</p>
+      <template>{% include "cardapios/item_escolhido.html" with item=None %}</template>
+      <div class="visually-hidden" role="status"></div>
+      <div>
+        <label class="form-label" for="acrescentar">Acrescentar item</label>
+        {# Com `name`, dá para acrescentar um item por vez mesmo sem JavaScript. #}
+        <select class="form-control form-select" id="acrescentar" name="itens">
+          <option value="">Escolha um item</option>
+          {% for item in edicao.itens_ativos %}<option value="{{ item.pk }}">{{ item.nome }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <fieldset class="edicao-fotos">
+      <legend>Foto do prato</legend>
+      <div class="opcoes-de-foto">
+        <label><input class="visually-hidden" type="radio" name="foto" value=""{% if not edicao.foto %} checked{% endif %}><span class="opcao-de-foto sem-foto">Sem foto</span></label>
+        {% for foto in edicao.fotos %}
+        <label><input class="visually-hidden" type="radio" name="foto" value="{{ foto.pk }}"{% if foto == edicao.foto %} checked{% endif %}><span class="opcao-de-foto nome"><img src="{% url 'arquivo_da_foto' foto.resumo %}" alt="" loading="lazy">{{ foto.descricao }}{% if not foto.ativo %} (inativa){% endif %}</span></label>
+        {% endfor %}
+      </div>
+      <a class="btn btn-secondary" href="{% url 'foto_nova' %}">Enviar foto nova</a>
+    </fieldset>
+    <div class="edicao-botoes">
+      <button class="btn btn-primary">Salvar cardápio</button>
+      <a class="btn btn-secondary" href="{{ url_da_semana }}">Fechar</a>
+    </div>
+  </form>
+
+  {% if edicao.gravado %}
+  {# O primeiro clique só abre o aviso; o segundo envia. #}
+  <details>
+    <summary class="btn btn-secondary">Excluir cardápio</summary>
+    <div class="alert alert-warning mt-2 d-flex flex-column align-items-start gap-3">
+      <p class="m-0">O dia fica sem cardápio nesta refeição. Os itens e a foto continuam cadastrados.</p>
+      <form method="post" action="{% url 'excluir_cardapio' edicao.data refeicao.value %}" id="excluir-cardapio">
+        {% csrf_token %}
+        <input type="hidden" name="versao" value="{{ edicao.versao }}">
+        <button class="btn btn-danger">Sim, excluir</button>
+      </form>
+    </div>
+  </details>
+  {% endif %}
+</div></section>
+<script src="{% static 'cardapio.js' %}" defer></script>

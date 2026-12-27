@@ -1,9 +1,10 @@
 # Refeitório Estudantil: IFSertãoPB, Campus Sousa
 
-Sistema que registra quem almoça nos dois refeitórios do campus, Sede e São Gonçalo, a 17 km um do outro. São duas aplicações:
+Sistema que registra quem almoça nos dois refeitórios do campus, Sede e São Gonçalo, a 17 km um do outro. São duas aplicações principais e um serviço de apoio:
 
 - **`servidor/`**: Django + PostgreSQL, em contêiner numa VPS. Área administrativa, API de sincronização e relatórios.
 - **`terminal/`**: Flask + SQLite, direto no Armbian do TV Box, sem Docker, um por refeitório. Só a tela do aluno, em modo quiosque.
+- **`backup/`** (para depois do piloto, ainda não existe): serviço simples em outra máquina da rede interna. Só guarda e devolve os dados do terminal, e cada terminal pode ter o seu habilitado ou não.
 
 Leia antes de codar:
 
@@ -68,11 +69,11 @@ O caminho é sempre: **intent, dúvidas, specs, testes, código**. O passo a pas
 1. Questione o `INTENT.md` e resolva as dúvidas com o responsável antes de escrever spec.
 2. Escreva os specs só da fase atual, pequenos e desacoplados, e espere o ok.
 3. Para cada spec aprovado, chame o agente `testador` e só depois o `codificador`.
-4. Confira você mesmo o resultado dos dois antes de juntar ao `development`.
+4. Depois chame o `revisor`. Ele confere, abre o PR para o `development` e junta se estiver tudo certo. Nenhum agente junta ao `main`: isso é só do responsável.
 5. Use paralelo só entre specs independentes.
 
 - O trabalho acontece no `development`, com um branch `spec/NNN` por funcionalidade. O `main` só recebe uma fase inteira, depois do ok do responsável.
-- Siga as fases do `INTENT.md`, uma por vez. Mostre funcionando antes de passar para a próxima.
+- Siga as fases do `INTENT.md`, uma por vez. Exceção: a fase 1 (servidor) e a fase 2 (terminal) andam juntas, por decisão do responsável. Mostre funcionando antes de passar para a próxima.
 - Se uma regra mudar, atualize o documento no mesmo commit.
 - Só diga que algo funciona depois de rodar. Se não testou no TV Box, diga isso.
 
@@ -117,4 +118,39 @@ Testes do terminal, dentro de `terminal/`:
 .venv/bin/pytest
 ```
 
-Ainda faltam, nos specs da fase 0: subir o servidor, subir o terminal e gerar dados fictícios.
+Subir o terminal, dentro de `terminal/`, só em `http://127.0.0.1:8000` (confira em `/saude/`):
+
+```bash
+.venv/bin/python -m refeitorio_terminal
+```
+
+`TERMINAL_BANCO` e `TERMINAL_PORTA` vêm do ambiente; o arquivo `.env` não é lido sozinho.
+
+Encher o banco do terminal com dados fictícios, dentro de `terminal/`, só para desenvolvimento (nunca no TV Box em uso); recusa banco com aluno real:
+
+```bash
+.venv/bin/python -m refeitorio_terminal.ficticios
+```
+
+Roteiro de ponta a ponta, na raiz, com o Docker no ar e o `.venv` do terminal pronto. Sobe servidor e dois terminais só dele, com dados fictícios, e apaga tudo no fim. Nunca rode na VPS nem no TV Box:
+
+```bash
+terminal/.venv/bin/pytest testes-integrados
+```
+
+Gerar dados fictícios, dentro de `servidor/`, só no desenvolvimento (`DEPURAR=1`) e com o banco no ar; rodar de novo só cria o que falta:
+
+```bash
+export DEPURAR=1 BANCO_SENHA=teste
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py gerar_dados_ficticios
+```
+
+Subir o servidor (Django, PostgreSQL e Caddy), dentro de `servidor/`. Na primeira vez, copie o exemplo e preencha `CHAVE_SECRETA` e `BANCO_SENHA`:
+
+```bash
+cp .env.exemplo .env
+docker compose up -d --build
+```
+
+Confira em `http://localhost/saude/`; se a porta 80 estiver ocupada, mude `PORTA_HTTP` no `.env`. `docker compose down` para tudo e mantém os dados; com `-v`, apaga o banco.

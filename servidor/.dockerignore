@@ -1,0 +1,28 @@
+# Segredos
+.env
+.env.*
+
+# Dados e arquivos gerados
+media/
+staticfiles/
+**/*.xls*
+**/*.csv
+**/*.sqlite*
+**/*.sql
+**/*.dump
+**/*.log
+
+# Só do desenvolvimento
+.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/tests/
+config/settings_teste.py
+pytest.ini
+requirements-dev.txt
+
+# Só do Docker
+Dockerfile
+.dockerignore
+compose.yaml
+Caddyfile

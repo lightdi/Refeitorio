@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Almoços sem data{% endblock %}
+{% block conteudo %}
+<div><h1>{% if grupo.dia %}Confirmar o dia{% else %}Confirmar o descarte{% endif %}</h1><p class="m-0 text-secondary">Confira antes de confirmar. Nada foi gravado ainda.</p></div>
+<section class="card"><div class="card-body d-flex flex-column gap-3">
+  {% include "refeicoes/grupo_sem_data.html" %}
+  <div class="alert alert-warning">
+    {% if grupo.dia %}
+    <p class="mb-2">Vai para <strong>{{ grupo.dia|date:"l, d/m/Y"|lower }}</strong>: <strong>{{ grupo.almocos }}{% if grupo.almocos and grupo.cancelamentos %} e {% endif %}{{ grupo.cancelamentos }}</strong>.</p>
+    <p class="m-0">O aluno que já tem registro nesse dia fica com o que tinha. Não dá para desfazer por esta tela.</p>
+    {% else %}
+    <p class="mb-2">Vai ser descartado: <strong>{{ grupo.almocos }}{% if grupo.almocos and grupo.cancelamentos %} e {% endif %}{{ grupo.cancelamentos }}</strong>.</p>
+    <p class="m-0">Nada disso vai contar em nenhum dia. Não dá para desfazer por esta tela.</p>
+    {% endif %}
+  </div>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="prova" value="{{ grupo.prova }}">
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-primary" name="acao" value="confirmar">{% if grupo.dia %}Confirmar este dia{% else %}Confirmar o descarte{% endif %}</button>
+      <a class="btn btn-secondary" href="{% url 'almocos_sem_data' %}">Voltar sem mudar nada</a>
+    </div>
+  </form>
+</div></section>
+{% endblock %}

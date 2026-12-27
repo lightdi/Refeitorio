@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titulo %}Cursos e turmas{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <div><h1>Cursos e turmas</h1><p class="m-0 text-secondary">Cadastre aqui antes de importar os alunos.</p></div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-secondary" href="{% url 'curso_novo' %}">Novo curso</a>
+    <a class="btn btn-primary" href="{% url 'turma_nova' %}">Nova turma</a>
+  </div>
+</div>
+{% if cursos %}
+{# No celular cada linha vira um bloco. #}
+<div class="card overflow-hidden">
+  <table class="table table-borderless align-middle m-0" style="--bs-table-bg: transparent">
+    <thead><tr class="d-none d-md-table-row bg-body border-bottom">
+      <th class="p-3">Curso</th><th class="p-3 w-50">Turmas e alunos ativos</th><th class="p-3">Total</th><th></th>
+    </tr></thead>
+    <tbody>
+      {% for curso in cursos %}
+      <tr class="d-block d-md-table-row {% if not forloop.last %}border-bottom{% endif %}">
+        <td class="d-block d-md-table-cell px-3 fw-semibold nome">{{ curso.nome }}{% if not curso.ativo %} <span class="badge text-bg-secondary">Inativo</span>{% endif %}</td>
+        <td class="d-block d-md-table-cell px-3">
+          <div class="d-flex flex-wrap gap-2">
+            {% for turma in curso.turmas %}
+            <a class="btn btn-secondary gap-2 px-3" href="{% url 'turma' turma.pk %}"><span class="visually-hidden">Editar turma</span><span class="nome">{{ turma.nome }}</span><span class="fw-normal text-secondary">{{ turma.alunos_ativos }}<span class="visually-hidden"> aluno{{ turma.alunos_ativos|pluralize }} ativo{{ turma.alunos_ativos|pluralize }}</span></span>{% if not turma.ativa %}<span class="badge text-bg-secondary">Inativa</span>{% endif %}</a>
+            {% empty %}
+            <span class="text-secondary">Nenhuma turma</span>
+            {% endfor %}
+          </div>
+        </td>
+        <td class="d-block d-md-table-cell px-3 text-nowrap">{{ curso.alunos_ativos }} ativo{{ curso.alunos_ativos|pluralize }}</td>
+        <td class="d-block d-md-table-cell px-3 py-2">
+          <div class="d-flex flex-wrap flex-md-nowrap justify-content-md-end gap-2">
+            {% if curso.ativo %}<a class="btn btn-secondary text-nowrap" href="{% url 'turma_nova' %}?curso={{ curso.pk }}" aria-label="Nova turma em {{ curso.nome }}">Nova turma</a>{% endif %}
+            <a class="btn btn-secondary" href="{% url 'curso' curso.pk %}" aria-label="Editar curso {{ curso.nome }}">Editar</a>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card"><div class="card-body">Nenhum curso cadastrado. Comece por "Novo curso".</div></div>
+{% endif %}
+{% endblock %}

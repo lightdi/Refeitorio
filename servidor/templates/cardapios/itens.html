@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Itens do cardápio{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <div><h1>Itens do cardápio</h1><p class="m-0 text-secondary">O que pode ser servido em cada refeição.</p></div>
+  <a class="btn btn-primary" href="{% url 'item_novo' %}">Novo item</a>
+</div>
+{% if itens %}
+<div class="card overflow-hidden">
+  <table class="table table-borderless align-middle m-0" style="--bs-table-bg: transparent">
+    <thead><tr class="bg-body border-bottom"><th class="p-3">Item</th><th></th></tr></thead>
+    <tbody>
+      {% for item in itens %}
+      <tr {% if not forloop.last %}class="border-bottom"{% endif %}>
+        <td class="px-3 fw-semibold nome">{{ item.nome }}{% if item.principal %} <span class="badge text-bg-primary">Prato principal</span>{% endif %}{% if not item.ativo %} <span class="badge text-bg-secondary">Inativo</span>{% endif %}</td>
+        <td class="px-3 py-2 text-end"><a class="btn btn-secondary" href="{% url 'item' item.pk %}" aria-label="Editar item {{ item.nome }}">Editar</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card"><div class="card-body">Nenhum item cadastrado.</div></div>
+{% endif %}
+{% endblock %}

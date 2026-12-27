@@ -1,0 +1,12 @@
+# Só entra o que está liberado aqui.
+*
+!terminal/requirements.txt
+!terminal/refeitorio_terminal
+!render/comum.sh
+!render/terminal
+
+**/__pycache__
+**/.env
+**/.env.*
+**/*.sqlite*
+**/*.log

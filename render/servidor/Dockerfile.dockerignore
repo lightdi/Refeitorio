@@ -1,0 +1,31 @@
+# Só entra o que está liberado aqui.
+*
+!servidor
+!render/comum.sh
+!render/servidor
+
+# Segredos
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+
+# Dados e arquivos gerados
+servidor/media
+servidor/fotos
+servidor/staticfiles
+**/*.xls*
+**/*.csv
+**/*.sqlite*
+**/*.sql
+**/*.dump
+**/*.log
+
+# Só do desenvolvimento
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/tests
+servidor/config/settings_teste.py
+servidor/pytest.ini
+servidor/requirements-dev.txt

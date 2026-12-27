@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Usuários{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <div><h1>Usuários</h1><p class="m-0 text-secondary">Só o superusuário entra aqui.</p></div>
+  <a class="btn btn-primary" href="{% url 'novo_usuario' %}">Novo usuário</a>
+</div>
+{# No celular cada linha vira um bloco, sem a coluna do que pode fazer. #}
+<div class="card overflow-hidden">
+  <table class="table table-borderless align-middle m-0 tabela-usuarios">
+    <thead><tr class="d-none d-md-table-row border-bottom">
+      <th class="px-3">Nome</th><th class="px-3">Perfil</th><th class="px-3">O que pode fazer</th><th class="px-3">Situação</th><th></th>
+    </tr></thead>
+    <tbody>
+      {% for linha in linhas %}{% with pessoa=linha.pessoa %}
+      <tr class="d-block d-md-table-row py-2 {% if not forloop.last %}border-bottom{% endif %}">
+        <td class="d-block d-md-table-cell px-3"><span class="fw-semibold nome">{% firstof pessoa.first_name pessoa.username %}</span><br><span class="text-secondary nome">{{ pessoa.username }}</span></td>
+        <td class="d-block d-md-table-cell px-3 py-1 py-md-2">{% if pessoa.is_superuser %}Superusuário{% else %}{{ linha.perfis|join:", "|default:"Sem perfil" }}{% endif %}</td>
+        <td class="d-none d-md-table-cell px-3">{% if pessoa.is_superuser %}Tudo{% else %}{% for texto in linha.pode %}<div>{{ texto }}</div>{% endfor %}{% endif %}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 py-md-2">{% if pessoa.is_active %}Ativo{% else %}Inativo{% endif %}</td>
+        <td class="d-block d-md-table-cell px-3 py-2 text-md-end"><a class="btn btn-secondary" href="{% url 'editar_usuario' pessoa.pk %}" aria-label="Editar {% firstof pessoa.first_name pessoa.username %}">Editar</a></td>
+      </tr>
+      {% endwith %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

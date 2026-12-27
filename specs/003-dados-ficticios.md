@@ -1,7 +1,7 @@
 # 003: dados fictícios do servidor
 
 - **Fase:** 0
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 002
 - **Pode ser paralelo com:** 005
 
@@ -27,7 +27,7 @@ Um comando enche o banco de desenvolvimento com dados inventados, para ninguém 
 
 ## Arquivos
 
-- Criar: `servidor/cadastros/services.py`, `servidor/cadastros/management/commands/gerar_dados_ficticios.py`, testes em `servidor/cadastros/tests/`
+- Criar: `servidor/cadastros/services.py`, `__init__.py` das pastas `management` e `commands`, `servidor/cadastros/management/commands/gerar_dados_ficticios.py`, testes em `servidor/cadastros/tests/`
 - Alterar: `CLAUDE.md` (Comandos)
 
 ## Fora deste spec

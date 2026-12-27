@@ -1,0 +1,40 @@
+{% load static %}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}{% endblock %} | Refeitório Estudantil</title>
+<link rel="icon" href="{% static 'logo.jpg' %}">
+<link rel="stylesheet" href="{% static 'bootstrap-5.3.9/bootstrap.min.css' %}">
+<link rel="stylesheet" href="{% static 'estilo.css' %}">
+</head>
+<body>
+<header class="cabecalho">
+  <img src="{% static 'logo.jpg' %}" alt="Instituto Federal" width="38" height="48">
+  <div class="cabecalho-titulo"><strong>Refeitório Estudantil</strong>IFSertãoPB, Campus Sousa</div>
+  {% if user.is_authenticated %}
+  <div class="cabecalho-perfil">{% if nome_do_perfil %}Perfil: {{ nome_do_perfil }}{% else %}Sem perfil{% endif %}</div>
+  <form method="post" action="{% url 'sair' %}">{% csrf_token %}<button class="btn">Sair</button></form>
+  {% endif %}
+</header>
+
+<div class="pagina">
+  {# Com a senha provisória, todo item levaria de volta à troca. #}
+  {% if user.is_authenticated and not user.deve_trocar_senha %}
+  <nav class="menu" aria-label="Menu">
+    {% for item in itens_do_menu %}
+    <a href="{{ item.url }}"{% if item.url == url_aberta_no_menu %} aria-current="page"{% endif %}>{{ item.nome }}</a>
+    {% endfor %}
+  </nav>
+  <main class="conteudo">
+  {% else %}
+  <main class="conteudo conteudo-central">
+  {% endif %}
+    {% for mensagem in messages %}
+    <div class="alert alert-{% if mensagem.level_tag == 'error' %}danger{% else %}{{ mensagem.level_tag }}{% endif %}" role="status">{{ mensagem }}</div>
+    {% endfor %}
+    {% block conteudo %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

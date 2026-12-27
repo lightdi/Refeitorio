@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar{% endblock %}
+{% block conteudo %}
+<div><h1>Entrar</h1><p class="m-0 text-secondary">Área administrativa do refeitório</p></div>
+<div class="card"><div class="card-body">
+  <form method="post" class="formulario">
+    {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {% for erro in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ erro }}</div>{% endfor %}
+    {% include "campo.html" with campo=form.usuario %}
+    {% include "campo.html" with campo=form.senha %}
+    <button class="btn btn-primary">Entrar</button>
+  </form>
+</div></div>
+{% endblock %}

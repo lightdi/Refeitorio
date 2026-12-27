@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}{% if usuario %}Editar usuário{% else %}Novo usuário{% endif %}{% endblock %}
+{% block conteudo %}
+<div>
+  <h1>{% if usuario %}Editar usuário{% else %}Novo usuário{% endif %}</h1>
+  {% if usuario %}<p class="m-0 text-secondary nome">Login: {{ usuario.username }}</p>{% endif %}
+</div>
+{% for erro in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ erro }}</div>{% endfor %}
+{% if erro_da_senha %}<div class="alert alert-danger" role="alert">{{ erro_da_senha }}</div>{% endif %}
+<div class="card"><div class="card-body">
+  {# O endereço é explícito: a tela também aparece na resposta de redefinir a senha. #}
+  <form method="post" class="formulario" action="{% if usuario %}{% url 'editar_usuario' usuario.pk %}{% else %}{% url 'novo_usuario' %}{% endif %}">
+    {% csrf_token %}
+    {% include "campo.html" with campo=form.nome %}
+    {% if form.login %}{% include "campo.html" with campo=form.login %}{% endif %}
+    <fieldset class="caixas">
+      <legend class="form-label">O que a pessoa pode fazer</legend>
+      {% for opcao in form.perfis %}
+      <label for="{{ opcao.id_for_label }}">{{ opcao.tag }}<span><strong>{{ opcao.data.value }}</strong><small>{{ opcao.choice_label }}</small></span></label>
+      {% endfor %}
+      <label for="{{ form.superusuario.id_for_label }}">{{ form.superusuario }}<span><strong>{{ form.superusuario.label }}</strong><small>Tudo, inclusive cadastrar usuários</small></span></label>
+      {{ form.perfis.errors }}
+    </fieldset>
+    {% if form.ativo %}
+    <fieldset class="caixas">
+      <legend class="form-label">Situação</legend>
+      <label for="{{ form.ativo.id_for_label }}">{{ form.ativo }}<span><strong>{{ form.ativo.label }}</strong><small>Desmarcado, a pessoa perde o acesso na hora</small></span></label>
+    </fieldset>
+    {% endif %}
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-primary">{% if usuario %}Salvar{% else %}Criar usuário{% endif %}</button>
+      <a class="btn btn-secondary" href="{% url 'usuarios' %}">Cancelar</a>
+    </div>
+  </form>
+</div></div>
+{% if usuario %}
+<section class="card"><div class="card-body d-flex flex-column align-items-start gap-3">
+  <h2>Senha</h2>
+  {% if usuario.pk == user.pk %}
+  <p class="m-0">Este é o seu usuário. Troque a senha na página própria.</p>
+  <a class="btn btn-secondary" href="{% url 'senha' %}">Trocar a senha</a>
+  {% elif usuario.is_active %}
+  <p class="m-0">O sistema cria uma senha provisória. A atual deixa de valer na hora, e a pessoa sai de onde estiver conectada.</p>
+  <form method="post" action="{% url 'redefinir_senha' usuario.pk %}">{% csrf_token %}<button class="btn btn-secondary">Redefinir a senha</button></form>
+  {% else %}
+  <p class="m-0">Para redefinir a senha, reative o usuário antes.</p>
+  {% endif %}
+</div></section>
+{% endif %}
+{% endblock %}

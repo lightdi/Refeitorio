@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Cardápio{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center gap-2 column-gap-3">
+  <div style="flex: 1 1 260px"><h1>Cardápio</h1><p class="m-0 text-secondary">Semana de {{ segunda|date:"d/m" }} a {{ ultimo_dia|date:"d/m/Y" }}</p></div>
+  {% if url_anterior %}<a class="btn btn-secondary" href="{{ url_anterior }}">Semana anterior</a>{% endif %}
+  {% if url_seguinte %}<a class="btn btn-secondary" href="{{ url_seguinte }}">Próxima semana</a>{% endif %}
+  <form method="post" action="{% url 'copiar_semana' %}">
+    {% csrf_token %}
+    <input type="hidden" name="semana" value="{{ segunda|date:'Y-m-d' }}">
+    <input type="hidden" name="refeicao" value="{{ refeicao.value }}">
+    <button class="btn btn-secondary" title="Copia para os dias vazios da semana seguinte">Copiar esta semana</button>
+  </form>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between gap-3">
+  <nav class="refeicoes" aria-label="Refeição">
+    {% for opcao, url in refeicoes %}<a href="{{ url }}"{% if opcao == refeicao %} aria-current="page"{% endif %}>{{ opcao.label }}</a>{% endfor %}
+  </nav>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-secondary" href="{% url 'itens' %}">Itens</a>
+    <a class="btn btn-secondary" href="{% url 'fotos' %}">Fotos</a>
+  </div>
+</div>
+
+<ul class="semana">
+  {% for quadro in quadros %}
+  <li id="dia-{{ quadro.data|date:'Y-m-d' }}" class="dia{% if quadro.aberto %} dia-aberto{% endif %}">
+    <h2><a class="stretched-link" href="{{ quadro.url }}"{% if quadro.aberto %} aria-current="true"{% endif %}><span class="visually-hidden">Editar </span>{{ quadro.nome }}<span class="visually-hidden">, {{ quadro.data|date:"d/m" }}</span></a></h2>
+    {% with cardapio=quadro.cardapio %}
+    {% if cardapio.foto %}<img src="{% url 'arquivo_da_foto' cardapio.foto.resumo %}" alt="{{ cardapio.foto.descricao }}">{% endif %}
+    {% if cardapio %}
+    <ul class="list-unstyled nome">{% for linha in cardapio.itens.all %}<li>{{ linha.item.nome }}</li>{% endfor %}</ul>
+    {% else %}
+    <p class="text-secondary">Não cadastrado</p>
+    {% endif %}
+    {% endwith %}
+  </li>
+  {% endfor %}
+</ul>
+
+{% if escondidos %}
+<div class="d-flex flex-wrap align-items-center gap-2">
+  <span class="text-secondary">Fim de semana:</span>
+  {% for quadro in escondidos %}<a class="btn btn-secondary" href="{{ quadro.url }}"><span class="visually-hidden">Montar </span>{{ quadro.nome }}</a>{% endfor %}
+</div>
+{% endif %}
+
+{% if edicao %}{% include "cardapios/edicao.html" %}{% endif %}
+{% endblock %}

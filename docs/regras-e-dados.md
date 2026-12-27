@@ -7,12 +7,13 @@
 | Refeitorio | nome, ativo | nome único |
 | Curso | nome, ativo | nome único |
 | Turma | curso, nome, ordem, ativa | curso + nome único |
-| Aluno | matricula (texto), nome, turma, ativo | matricula é a chave primária |
-| Foto | arquivo, descricao | reduzir no envio para até 800 px de largura |
-| Item | nome, principal (sim/não) | nome único, sem diferenciar maiúsculas |
-| Cardapio | data, refeicao, foto (opcional), itens em ordem | data + refeicao único |
-| Terminal | nome, refeitorio, hash do token, ativo, ultima_sincronizacao | |
+| Aluno | matricula (texto), nome, turma, ativo | matricula é a chave primária e única sem diferenciar maiúsculas |
+| Foto | arquivo, descricao, resumo, ativo | reduzir no envio para até 800 px de largura; resumo único |
+| Item | nome, principal (sim/não), ativo | nome único, sem diferenciar maiúsculas |
+| Cardapio | data, refeicao, foto (opcional), itens em ordem, alterado_em | data + refeicao único; item não se repete no mesmo cardápio |
+| Terminal | nome, refeitorio, resumo do token, ativo, ultima_sincronizacao, recusados | nome único, sem diferenciar maiúsculas |
 | Registro | id (UUID), aluno, turma, refeitorio, data, refeicao, tipo, vai_comer, registrado_em, recebido_em, terminal | aluno + data + refeicao + tipo único |
+| RegistroIncerto | os campos do Registro, com a data errada, resolvido_em, resolvido_por, resultado | resolvido quando alguém informa o dia ou descarta |
 | Importacao | turma, modelo, usuario, quando, totais | não guarda a planilha |
 
 - `refeicao`: `cafe`, `almoco` ou `janta`. A tela usa só `almoco` por enquanto.
@@ -59,7 +60,11 @@ No arquivo de exemplo, todas as células são texto, a matrícula tem 12 dígito
 
 ## Sincronização
 
-Uma chamada só, iniciada pelo terminal: `POST /api/v1/sincronizar`, com o token no cabeçalho.
+Iniciada sempre pelo terminal, com o token no cabeçalho `Authorization: Bearer`. A cada ciclo:
+
+1. `GET /api/v1/hora` dá a hora do servidor. O terminal acerta o relógio e corrige os registros **antes** de enviar.
+2. `POST /api/v1/sincronizar` envia os registros e recebe os dados.
+3. `GET /api/v1/fotos/<nome>` baixa só as fotos que faltam.
 
 Envio:
 
@@ -75,7 +80,8 @@ Envio:
       "refeicao": "almoco",
       "tipo": "presenca",
       "vai_comer": true,
-      "registrado_em": "2027-02-10T11:42:07-03:00"
+      "registrado_em": "2027-02-10T11:42:07-03:00",
+      "data_incerta": false
     }
   ]
 }
@@ -96,6 +102,7 @@ Resposta:
 - `dados` vem vazio se a versão não mudou. Se mudou, traz o pacote inteiro: cursos, turmas, alunos ativos e cardápios de hoje até 14 dias à frente. São poucas centenas de alunos, e mandar tudo evita controlar alteração por alteração.
 - O terminal troca os dados locais numa transação. Se o pacote vier incompleto, mantém o antigo.
 - As fotos são baixadas à parte, só as que faltam.
+- `data_incerta` marca o almoço gravado com a data errada do aparelho. O servidor o guarda à parte, fora dos relatórios, até alguém informar o dia certo.
 - O servidor aceita o mesmo registro várias vezes sem duplicar. Em conflito, vale o maior `registrado_em`, e o refeitório passa a ser o desse registro.
 - O terminal só marca como enviado se o registro não mudou desde o envio. Senão, perde a troca feita durante a chamada.
 - Recusado fica guardado e aparece no log. Nunca é apagado em silêncio.
@@ -111,6 +118,21 @@ Resposta:
 ## Relógio do terminal
 
 Veja "Data e hora ao ligar", no `INTENT.md`.
+
+## Backup local
+
+Fica para depois do piloto. Por enquanto existe só a configuração do terminal: `TERMINAL_BACKUP_HABILITADO` e `TERMINAL_BACKUP_URL`. Desabilitado, o terminal nunca o procura.
+
+Protege o que ainda não chegou ao servidor quando falta internet e o TV Box estraga.
+
+- É uma aplicação simples, em outra máquina da rede interna, nunca no TV Box. O terminal precisa alcançá-la sem internet.
+- Só guarda e devolve dados: registros, alunos, turmas e cardápios. Não tem tela nem regra de negócio.
+- Recebe os mesmos registros que vão para o servidor. Na comparação do mesmo aluno, data, refeição e tipo, fica o de maior `registrado_em`. Nada mais antigo substitui o mais novo.
+- O terminal com banco novo ou vazio busca nele os dados e os registros que faltam, também comparando antes de gravar.
+- O servidor na VPS continua sendo a fonte oficial. O backup nunca altera o servidor.
+- Se o backup estiver fora do ar, o terminal funciona normalmente. O aluno nunca espera por ele.
+- Guarda dado de menor de idade: exige token e segue as regras de dados pessoais do `CLAUDE.md`.
+- A comparação depende da hora certa no terminal. Veja "Data e hora ao ligar", no `INTENT.md`.
 
 ## Execução do terminal
 

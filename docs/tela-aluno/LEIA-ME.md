@@ -41,3 +41,4 @@ As imagens e o protótipo ainda mostram a versão antiga. Vale o que está aqui:
 - O botão "Não" saiu. Fica só "Almoçar".
 - "Trocar" virou "Desfazer", com a confirmação "Desfazer o registro de hoje?".
 - A matrícula aparece só com os 4 últimos dígitos.
+- No cabeçalho, embaixo da data, em letra pequena e numa linha só: a hora do terminal contando e quando os dados chegaram do servidor pela última vez, como `14:32:07 · Atualizado em 27/12 às 14:30`. Sem nenhuma sincronização: `14:32:07 · Ainda não atualizado`.

@@ -53,18 +53,27 @@ def tela_do_aluno():
         return redirect(url_for("rotas.tela_da_data"))
     # A tela repete este pedido (HEAD) para saber se o dia virou no relógio do
     # terminal e se chegaram dados novos.
+    instante = agora()
     return render_template("tela.html"), CABECALHOS_DA_TELA | {
-        "X-Hoje": agora().date().isoformat(),
+        "X-Hoje": instante.date().isoformat(),
+        # O relógio da tela anda a partir desta hora, e não da do navegador.
+        "X-Agora": instante.isoformat(),
     } | _cabecalhos_dos_dados()
 
 
 def _cabecalhos_dos_dados():
     """Sem eles, a tela sabe que o banco falhou e não recarrega nada."""
     try:
-        versao, tem_alunos = services.situacao_dos_dados(_caminho())
+        situacao = services.situacao_dos_dados(_caminho())
     except (sqlite3.Error, OSError):
         return {}
-    return {"X-Dados": versao, "X-Tem-Alunos": str(tem_alunos)}
+    versao, tem_alunos, sincronizacao, tentativa = situacao
+    return {
+        "X-Dados": versao,
+        "X-Tem-Alunos": str(tem_alunos),
+        "X-Atualizado-Em": sincronizacao.isoformat() if sincronizacao else "",
+        "X-Ultima-Tentativa": tentativa,
+    }
 
 
 @rotas.get("/fotos/<nome>")

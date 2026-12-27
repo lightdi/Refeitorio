@@ -13,7 +13,7 @@ Desenhada para 1366 × 768. Precisa se ajustar a outras resoluções de monitor 
 | Elemento | Valor |
 |---|---|
 | Verde principal | `#186B2E` |
-| Vermelho, só na confirmação de "Desfazer" | `#B3161B` |
+| Vermelho: confirmação de "Desfazer" e aviso de que não atualizou | `#B3161B` |
 | Fundo | `#F3F6F4` |
 | Linha de quem já registrou | `#E4EAE6`, texto `#55605A` |
 | Fundo do cardápio | `#FFF9E6` |
@@ -41,3 +41,4 @@ As imagens e o protótipo ainda mostram a versão antiga. Vale o que está aqui:
 - O botão "Não" saiu. Fica só "Almoçar".
 - "Trocar" virou "Desfazer", com a confirmação "Desfazer o registro de hoje?".
 - A matrícula aparece só com os 4 últimos dígitos.
+- No cabeçalho, embaixo da data, em letra pequena e numa linha só: a hora do terminal contando e quando os dados chegaram do servidor pela última vez, como `14:32:07 · Atualizado em 27/12 às 14:30`. Sem nenhuma sincronização: `14:32:07 · Ainda não atualizado`. Se a última tentativa de falar com o servidor falhou, o texto vira `Não atualizou. Última: 27/12 às 14:30` (ou só `Não atualizou`, se nunca atualizou), em letra branca sobre fundo vermelho; o relógio e o " · " ficam como estão.

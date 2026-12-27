@@ -36,6 +36,8 @@ let linhas = new Map(); // matrícula -> {aluno, linha}
 let confirmacao = null; // {aluno, vaiComer, enviando, encerrada}
 let toquesValemDesde = 0;
 let fotoDoDia = null; // nome do arquivo
+let acerto = null; // {hora, em}: a hora do terminal e quando ela chegou
+let proximoSegundo = null;
 
 // Pedidos ao terminal
 
@@ -108,11 +110,57 @@ const comConfirmacaoOuAviso = () => confirmacao !== null || !el("aviso").hidden;
 /** Durante o envio e o aviso a lista pode mudar: é ela que mostra o registro. */
 const comPergunta = () => confirmacao !== null && !confirmacao.enviando;
 
+// Relógio e última atualização
+
+/**
+ * A hora escrita pelo terminal, lida como se fosse UTC: assim o fuso do navegador
+ * não entra na conta.
+ */
+function lerHora(texto) {
+  return Date.parse(texto.slice(0, 19) + "Z") + 1000 * Number("0" + texto.slice(19, -6));
+}
+
+const doisDigitos = (numero) => String(numero).padStart(2, "0");
+
+/** Conta com `performance.now()`, que não muda se ajustarem a hora do navegador. */
+function mostrarHora() {
+  clearTimeout(proximoSegundo);
+  const agora = new Date(acerto.hora + performance.now() - acerto.em);
+  el("hora").textContent = [agora.getUTCHours(), agora.getUTCMinutes(),
+    agora.getUTCSeconds()].map(doisDigitos).join(":");
+  proximoSegundo = setTimeout(mostrarHora, 1000 - agora.getUTCMilliseconds());
+}
+
+function mostrarMomento(cabecalhos) {
+  const hora = cabecalhos.get("X-Agora");
+  if (hora) {
+    acerto = { hora: lerHora(hora), em: performance.now() };
+    mostrarHora();
+  }
+  const atualizado = cabecalhos.get("X-Atualizado-Em");
+  // Sem o cabeçalho, o banco falhou: fica o que já estava na tela.
+  if (atualizado === null) return;
+  const [, mes, dia] = atualizado.slice(0, 10).split("-");
+  const quando = atualizado && `${dia}/${mes} às ${atualizado.slice(11, 16)}`;
+  const falhou = cabecalhos.get("X-Ultima-Tentativa") === "falhou";
+  // Num elemento próprio, para o fundo vermelho não pegar o separador.
+  const texto = document.createElement("span");
+  if (falhou) {
+    texto.className = "nao-atualizou";
+    texto.textContent = quando ? `Não atualizou. Última: ${quando}` : "Não atualizou";
+  } else {
+    texto.textContent = quando ? `Atualizado em ${quando}` : "Ainda não atualizado";
+  }
+  el("atualizado").replaceChildren(texto);
+}
+
 // Dia e versão dos dados
 
 /** Mostra o dia e a versão novos. Devolve se algum deles mudou. */
 async function conferir() {
   const { resposta } = await pedir("/", { method: "HEAD" });
+  // Antes da espera: o relógio não para com a confirmação, e a hora ainda é nova.
+  mostrarMomento(resposta.headers);
   await esperarEnquanto(comConfirmacaoOuAviso);
   if (resposta.redirected) {
     // A data do terminal ainda não foi confirmada.

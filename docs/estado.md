@@ -2,14 +2,16 @@
 
 Leia este arquivo ao começar uma sessão. Atualize-o ao encerrar, como em `specs/LEIA-ME.md`.
 
-**Atualizado em:** 27/12/2026, com o ambiente do Render pronto para criar.
+**Atualizado em:** 27/12/2026, com o responsável testando no Render e no TV Box.
 
 ## Onde estamos
 
-- Fases 1, 2 e 3 estão no `development`. Nada foi para o `main`: isso é só do responsável.
-- Specs 001 a 032 prontos. Falta só o CA-06 do 032: o responsável criar o ambiente na conta dele, por `render/LEIA-ME.md`.
-- Suítes: 2.417 testes no servidor, 1.171 no terminal e 26 em `testes-integrados/` (5 de ponta a ponta e 21 do Render). Todos passam.
-- Nada foi testado ainda no TV Box, na VPS nem no Render.
+- Fases 1, 2 e 3 estão no `development` e no `main`, junto por ordem do responsável.
+- Specs 001 a 034 prontos. O 033 e o 034, pedidos no teste, puseram na tela do aluno o relógio e a última atualização, em vermelho quando a tentativa falha.
+- O ambiente do Render foi criado, com cardápios fictícios. Falta o responsável confirmar o CA-06 do 032.
+- O TV Box usa o `main`. O roteiro de instalação e de quiosque ainda não está no repositório: fica para a fase 5.
+- Suítes: 2.417 testes no servidor, 1.189 no terminal e 26 em `testes-integrados/` (5 de ponta a ponta e 21 do Render). Todos passam.
+- Os agentes não têm acesso ao TV Box, à VPS nem ao Render: o que roda lá só vale depois de o responsável confirmar.
 
 ## Decisões desta fase
 
@@ -20,9 +22,9 @@ Leia este arquivo ao começar uma sessão. Atualize-o ao encerrar, como em `spec
 
 ## À espera do responsável
 
-1. Criar o ambiente no Render e testar.
+1. Resultado do teste no Render e no TV Box: toque, tamanho da tela, memória com o navegador e leitura da letra pequena do cabeçalho.
 2. Dizer se o `CLAUDE.md` deve citar `render/`.
-3. Chip, memória e Armbian dos dois TV Box.
+3. O segundo TV Box é igual ao primeiro? O primeiro tem chip H313, 978 MB de memória, Armbian trixie e Python 3.13.
 4. Porta UDP 123 liberada na rede do campus.
 5. Repositório privado e `main` protegido, antes de qualquer dado real.
 6. Matrícula com barra, hífen ou letras: existe?
@@ -31,6 +33,8 @@ As questões abertas e as pendências técnicas estão no fim do `INTENT.md`.
 
 ## Pendências técnicas novas
 
+- **Antes de aluno real:** com o servidor no ar, a sincronização ainda grava num banco do terminal que se corrompeu em parte (`aluno`, `cardapio` ou `recusa`). Precisa de spec próprio.
+- Se a rotina de sincronização parar, ou o banco se corromper, a tela pode continuar mostrando a última tentativa como certa. Ficou proposto ao responsável o vermelho também depois de 15 minutos sem atualizar.
 - Todo envio ao `development` pode reimplantar o ambiente do Render e apagar o banco e as fotos do terminal de teste.
 - O `render.yaml` não foi comparado com a referência do Render, que está bloqueada na rede dos agentes.
 - Rodar o roteiro de ponta a ponta numa máquina que construa a imagem do servidor. No ambiente dos agentes, o certificado do proxy impede o `pip install`, e foi usada uma imagem base alternativa.

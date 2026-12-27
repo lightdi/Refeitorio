@@ -4,7 +4,7 @@ Cada função faz um número fixo de consultas.
 """
 
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -21,10 +21,13 @@ from django.utils import timezone
 
 from cadastros.excecoes import RegraDeCadastro
 from cadastros.models import Aluno, Curso, Refeitorio, Turma
-from cardapios.models import ItemDoCardapio
-from refeicoes.models import Registro, Tipo
+from cardapios.models import Cardapio, ItemDoCardapio
+from refeicoes.models import Refeicao, Registro, Terminal, Tipo
 
 MAXIMO_DE_DIAS = 366
+DIAS_NO_PAINEL = 14
+# Só para o painel. A lista de terminais usa um prazo maior para "Sem contato".
+PRAZO_DO_PAINEL = timedelta(minutes=15)
 FORTALEZA = ZoneInfo("America/Fortaleza")
 
 
@@ -122,6 +125,63 @@ class AlunoQueComeu:
     turma: str
     refeitorio: str
     hora: time
+
+
+@dataclass(frozen=True)
+class TerminalNoPainel:
+    nome: str
+    # "conectado", "desconectado" ou "nunca".
+    situacao: str
+    ultima: datetime | None
+    ultima_foi_hoje: bool
+
+
+@dataclass(frozen=True)
+class PainelDoDia:
+    hoje: date
+    almocaram: int
+    ativos: int
+    porcentagem: int
+    sem_registro: int
+    terminais: list[TerminalNoPainel]
+    conectados: int
+    dias: list[TotalNoPeriodo]
+    proxima_segunda: date
+    dias_sem_cardapio: list[date]
+    semana_toda_sem_cardapio: bool
+
+
+def painel_do_dia():
+    """O almoço de hoje, os terminais e o que falta no cardápio."""
+    agora = timezone.now()
+    hoje = timezone.localdate(agora)
+    ativos = Aluno.objects.filter(ativo=True).count()
+    almocaram = (
+        _refeicoes(Refeicao.ALMOCO).filter(data=hoje, aluno__ativo=True).count()
+    )
+    terminais = _terminais_no_painel(agora, hoje)
+    proxima_segunda = hoje + timedelta(days=7 - hoje.weekday())
+    dias_uteis = [proxima_segunda + timedelta(days=n) for n in range(5)]
+    com_cardapio = set(
+        Cardapio.objects.filter(
+            data__in=dias_uteis, refeicao=Refeicao.ALMOCO
+        ).values_list("data", flat=True)
+    )
+    sem_cardapio = [dia for dia in dias_uteis if dia not in com_cardapio]
+    return PainelDoDia(
+        hoje=hoje,
+        almocaram=almocaram,
+        ativos=ativos,
+        # Sem casas decimais, com a metade para cima.
+        porcentagem=(200 * almocaram + ativos) // (2 * ativos) if ativos else 0,
+        sem_registro=ativos - almocaram,
+        terminais=terminais,
+        conectados=sum(t.situacao == "conectado" for t in terminais),
+        dias=_ultimos_dias(hoje),
+        proxima_segunda=proxima_segunda,
+        dias_sem_cardapio=sem_cardapio,
+        semana_toda_sem_cardapio=len(sem_cardapio) == len(dias_uteis),
+    )
 
 
 def resumo(filtro):
@@ -344,6 +404,34 @@ def quem_comeu(data, refeicao, refeitorio=None, turma=None):
             timezone.localtime(registro.registrado_em, FORTALEZA).time(),
         )
         for registro in registros
+    ]
+
+
+def _terminais_no_painel(agora, hoje):
+    resultado = []
+    for terminal in Terminal.objects.filter(ativo=True):
+        ultima = terminal.ultima_sincronizacao
+        if ultima is None:
+            situacao = "nunca"
+        elif agora - ultima > PRAZO_DO_PAINEL:
+            situacao = "desconectado"
+        else:
+            situacao = "conectado"
+        foi_hoje = ultima is not None and timezone.localdate(ultima) == hoje
+        resultado.append(TerminalNoPainel(terminal.nome, situacao, ultima, foi_hoje))
+    return resultado
+
+
+def _ultimos_dias(hoje):
+    """Os dias corridos até hoje. Sábado e domingo só entram se houve refeição."""
+    inicio = hoje - timedelta(days=DIAS_NO_PAINEL - 1)
+    filtro = Filtro(inicio, hoje, Refeicao.ALMOCO)
+    totais = {linha.inicio: linha.total for linha in por_dia(filtro)}
+    dias = (inicio + timedelta(days=n) for n in range(DIAS_NO_PAINEL))
+    return [
+        TotalNoPeriodo(dia, totais.get(dia, 0))
+        for dia in dias
+        if dia.weekday() < 5 or dia in totais
     ]
 
 

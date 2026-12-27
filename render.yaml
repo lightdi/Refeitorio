@@ -1,0 +1,65 @@
+# Ambiente de teste, temporário e só com dados fictícios (spec 032).
+# Como criar e apagar: render/LEIA-ME.md. Nenhum segredo entra neste arquivo.
+databases:
+  - name: refeitorio-teste-banco
+    plan: free
+    postgresMajorVersion: "17"
+    databaseName: refeitorio
+    user: refeitorio
+    # Sem acesso de fora do Render.
+    ipAllowList: []
+
+services:
+  - type: web
+    name: refeitorio-teste-servidor
+    runtime: docker
+    plan: free
+    branch: development
+    dockerfilePath: ./render/servidor/Dockerfile
+    dockerContext: .
+    healthCheckPath: /saude/
+    envVars:
+      - key: ADMIN_USUARIO
+        sync: false
+      - key: ADMIN_SENHA
+        sync: false
+      - key: CHAVE_SECRETA
+        generateValue: true
+      - key: BANCO_HOST
+        fromDatabase:
+          name: refeitorio-teste-banco
+          property: host
+      - key: BANCO_PORTA
+        fromDatabase:
+          name: refeitorio-teste-banco
+          property: port
+      - key: BANCO_NOME
+        fromDatabase:
+          name: refeitorio-teste-banco
+          property: database
+      - key: BANCO_USUARIO
+        fromDatabase:
+          name: refeitorio-teste-banco
+          property: user
+      - key: BANCO_SENHA
+        fromDatabase:
+          name: refeitorio-teste-banco
+          property: password
+
+  - type: web
+    name: refeitorio-teste-terminal
+    runtime: docker
+    plan: free
+    branch: development
+    dockerfilePath: ./render/terminal/Dockerfile
+    dockerContext: .
+    healthCheckPath: /saude/
+    envVars:
+      - key: ACESSO_USUARIO
+        sync: false
+      - key: ACESSO_SENHA
+        sync: false
+      - key: TERMINAL_SERVIDOR_URL
+        sync: false
+      - key: TERMINAL_TOKEN
+        sync: false

@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.utils.formats import date_format
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
@@ -16,7 +17,8 @@ from contas.forms import (
     NovoUsuarioForm,
     TrocarSenhaForm,
 )
-from contas.perfis import exige_perfil
+from contas.perfis import ALUNOS, CARDAPIO, exige_perfil, tem_perfil
+from relatorios.services import painel_do_dia
 
 
 class EntrarView(LoginView):
@@ -54,7 +56,23 @@ def sair(request):
 
 @login_required
 def painel(request):
-    return render(request, "contas/painel.html")
+    contexto = {}
+    # Sem perfil, nenhum número é nem consultado.
+    if tem_perfil(request.user, CARDAPIO, ALUNOS):
+        dados = painel_do_dia()
+        contexto = {
+            "painel": dados,
+            "grafico": {
+                "titulo": "Refeições nas últimas duas semanas",
+                "rotulos": [
+                    [date_format(d.inicio, "D"), date_format(d.inicio, "d/m")]
+                    for d in dados.dias
+                ],
+                "valores": [d.total for d in dados.dias],
+            },
+            "pode_cardapio": tem_perfil(request.user, CARDAPIO),
+        }
+    return render(request, "contas/painel.html", contexto)
 
 
 @exige_perfil()

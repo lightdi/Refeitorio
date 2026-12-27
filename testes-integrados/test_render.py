@@ -357,7 +357,9 @@ def test_ca01_foto_do_cardapio_e_salva_e_abre_para_quem_entrou(servidor):
     # O desvio (302) para a lista é o sinal de que salvou. Sem ele, fica no formulário.
     log = docker("logs", servidor.nome)
     assert (situacao, onde) == (200, "/cardapio/fotos/"), (log.stdout + log.stderr)[-2000:]
-    ((resumo,),) = consultar("SELECT resumo FROM cardapios_foto")
+    ((resumo,),) = consultar(
+        "SELECT resumo FROM cardapios_foto WHERE descricao = 'Prato Exemplo'"
+    )
     endereco = f"/cardapio/fotos/arquivo/{resumo}.jpg"
     situacao, tipo, conteudo, _ = responsavel.pedir(endereco)
     assert (situacao, tipo) == (200, "image/jpeg")

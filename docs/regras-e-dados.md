@@ -161,6 +161,13 @@ Todos têm filtro de período, refeição, refeitório, curso e turma, gráfico,
 | Adesão por turma | Refeições ÷ (alunos ativos × dias com refeição), em % |
 | Alunos que quase nunca almoçam | Menos de 20% dos dias com refeição. O limite é configurável |
 | Cardápio e adesão | Média de refeições nos dias de cada item principal, com a quantidade de dias |
+| Horário de pico | Refeições a cada 10 minutos, pela hora do registro, em média por dia com refeição |
+| Quem almoçou no dia | Nome, matrícula, turma do dia, refeitório e hora. Dado por aluno |
+
+- **Refeição:** registro de presença com `vai_comer` verdadeiro. Os almoços sem data certa ficam de fora até alguém informar o dia.
+- **Dia com refeição:** dia com ao menos uma refeição registrada, no refeitório filtrado, se houver. O filtro de curso e de turma não muda essa conta.
+- **Curso e turma** são os do dia do registro. **Alunos ativos** são os de hoje, porque o sistema não guarda quantos eram em cada dia. Por isso a adesão de um período antigo, como o do ano anterior, não é confiável, e a tela avisa.
+- **Quem vê:** totais, os dois perfis; dados por aluno, só o perfil Alunos e o superusuário, na tela e no Excel.
 | Horário de pico | Registros por faixa de 10 minutos |
 
 - "Dia com refeição" é o que teve ao menos um registro com `vai_comer` verdadeiro. Feriado e recesso não entram na média.

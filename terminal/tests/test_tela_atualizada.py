@@ -1,4 +1,4 @@
-"""Testes do spec 027: versão dos dados na tela e fotos do cardápio.
+"""Testes dos specs 027 (versão dos dados e fotos do cardápio) e 033 (relógio na tela).
 
 O que a tela faz com `X-Dados` é JavaScript, que o projeto não testa com o pytest: aqui
 fica só o lado do Flask. Os alunos são inventados, e as fotos, geradas na hora.
@@ -9,7 +9,7 @@ import http.client
 import json
 import re
 from contextlib import closing
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -251,6 +251,70 @@ def test_contrato_a_politica_de_conteudo_da_tela_continua(cliente):
         "img-src": proprio, "font-src": proprio, "connect-src": proprio,
         "base-uri": nada, "form-action": nada, "frame-ancestors": nada,
     }
+
+
+# --- Spec 033: relógio e última atualização ------------------------------
+
+
+def guardar_sincronizacao(caminho, valor):
+    from refeitorio_terminal.relogio import CHAVE_SINCRONIZACAO
+
+    executar(
+        caminho,
+        "INSERT INTO configuracao (chave, valor) VALUES (?, ?) "
+        "ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
+        (CHAVE_SINCRONIZACAO, valor),
+    )
+
+
+def ler_hora_da_tela(resposta, cabecalho):
+    conferir_tela(resposta)
+    assert cabecalho in resposta.headers, f"a tela não manda {cabecalho}"
+    instante = datetime.fromisoformat(resposta.headers[cabecalho])
+    assert instante.utcoffset() == timedelta(hours=-3), "não está no fuso de Fortaleza"
+    return instante
+
+
+@pytest.mark.parametrize("metodo", ["get", "head"])
+def test_033_ca01_a_tela_traz_a_hora_e_a_ultima_sincronizacao(
+    caminho, cliente, metodo  # noqa: F811
+):
+    # Gravada em outro fuso: a tela tem de converter.
+    sincronizada = (MEIO_DIA - timedelta(minutes=7)).astimezone(timezone.utc)
+    guardar_sincronizacao(caminho, sincronizada.isoformat())
+
+    resposta = getattr(cliente, metodo)("/")
+
+    assert ler_hora_da_tela(resposta, "X-Agora") == MEIO_DIA
+    assert ler_hora_da_tela(resposta, "X-Atualizado-Em") == sincronizada
+
+
+@pytest.mark.parametrize(
+    "valor",
+    [None, "", "ontem", "2026-13-45T99:99:00-03:00", "0001-01-01T00:00:00+14:00"],
+    ids=["nunca", "vazio", "texto", "data-que-nao-existe", "fora-do-calendario"],
+)
+def test_033_ca02_sem_hora_valida_vem_vazio_e_a_tela_abre(
+    caminho, cliente, valor  # noqa: F811
+):
+    if valor is not None:
+        guardar_sincronizacao(caminho, valor)
+
+    resposta = cliente.get("/")
+
+    conferir_tela(resposta)
+    assert resposta.headers.get("X-Atualizado-Em") == ""
+
+
+def test_033_ca03_sincronizacao_sem_novidade_so_muda_a_hora(caminho, cliente):  # noqa: F811
+    guardar_versao(caminho, VERSAO)
+    primeira, segunda = MEIO_DIA - timedelta(minutes=10), MEIO_DIA - timedelta(minutes=5)
+
+    for instante in (primeira, segunda):
+        guardar_sincronizacao(caminho, instante.isoformat())
+        resposta = cliente.head("/")
+        assert ler_hora_da_tela(resposta, "X-Atualizado-Em") == instante
+        assert ler_versao(resposta) == VERSAO
 
 
 # --- Fotos ---------------------------------------------------------------

@@ -495,6 +495,9 @@ def test_ca07_almocos_ficticios_so_para_ficticios_e_em_dias_sem_registro(monkeyp
     curso = Curso.objects.create(nome="Informática")
     turma = Turma.objects.create(curso=curso, nome="1º ano")
     aluno = criar_aluno(1, "Almeida", turma)
+    # Vários, porque entre os fictícios há quem nunca almoce: um só poderia escapar por sorte.
+    for numero in range(2, 22):
+        criar_aluno(numero, "Barbosa", turma)
     dele = comer(aluno, TERCA, "11:30", sede)
 
     gerar_dados_ficticios()

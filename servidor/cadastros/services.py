@@ -1,16 +1,21 @@
 import hashlib
 import json
+import random
 import unicodedata
+import uuid
 from dataclasses import asdict, dataclass
+from datetime import datetime, time, timedelta
 
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Count, Prefetch, Q, Value
 from django.db.models.functions import Lower
+from django.utils import timezone
 from psycopg.errors import DeadlockDetected, UniqueViolation
 
 from cadastros.excecoes import RegraDeCadastro
 from cadastros.models import Aluno, Curso, Importacao, Refeitorio, Turma
 from cadastros.planilhas import MAXIMO_DA_MATRICULA, PlanilhaInvalida
+from refeicoes.models import Refeicao, Registro, Terminal, Tipo
 
 # Dados fictícios: cursos, turmas e sobrenomes do protótipo em docs/tela-aluno/.
 REFEITORIOS_FICTICIOS = ["Sede", "São Gonçalo"]
@@ -26,13 +31,15 @@ SOBRENOMES_FICTICIOS = """
     Pereira Pinto Queiroga Ramalho Ribeiro Rocha Sales Santos Sarmento Silva
     Soares Sousa Teixeira Vieira Xavier Zacarias
 """.split()
+DIAS_DE_ALMOCOS_FICTICIOS = 30
+# Parte dos dias em que cada aluno almoça. Alguns quase nunca, para o relatório deles.
+FREQUENCIAS_FICTICIAS = [0.0, 0.1, 0.4, 0.5, 0.6, 0.7, 0.8]
 
 
 @transaction.atomic
 def gerar_dados_ficticios():
     """Cria só o que falta: não altera nenhum cadastro que já exista."""
-    for nome in REFEITORIOS_FICTICIOS:
-        _obter_ou_criar(Refeitorio, nome)
+    refeitorios = [_obter_ou_criar(Refeitorio, nome) for nome in REFEITORIOS_FICTICIOS]
 
     turmas = []
     for nome_curso, nomes_turmas in TURMAS_FICTICIAS.items():
@@ -48,6 +55,7 @@ def gerar_dados_ficticios():
         ],
         ignore_conflicts=True,
     )
+    _criar_almocos_ficticios(refeitorios)
 
     return {
         "refeitorios": Refeitorio.objects.count(),
@@ -74,6 +82,64 @@ def _alunos_ficticios(numero_turma, turma):
             nome=f"{tratamento} Exemplo {sobrenome}",
             turma=turma,
         )
+
+
+def _criar_almocos_ficticios(refeitorios):
+    """Almoços dos últimos dias úteis, só nos dias que não têm registro nenhum."""
+    dias = []
+    dia = timezone.localdate()
+    while len(dias) < DIAS_DE_ALMOCOS_FICTICIOS:
+        dia -= timedelta(days=1)
+        if dia.weekday() < 5:
+            dias.append(dia)
+    ocupados = set(
+        Registro.objects.filter(data__in=dias).values_list("data", flat=True).distinct()
+    )
+    livres = [dia for dia in reversed(dias) if dia not in ocupados]
+    if not livres:
+        return
+
+    # Sem token e inativos: só existem para os registros terem de onde vir.
+    terminais = [
+        _obter_ou_criar(
+            Terminal,
+            f"Terminal fictício {refeitorio.nome}",
+            {"refeitorio": refeitorio, "ativo": False},
+        )
+        for refeitorio in refeitorios
+    ]
+    alunos = list(
+        Aluno.objects.filter(matricula__startswith="FICT", ativo=True)
+        .order_by("matricula")
+        .values_list("matricula", "turma")
+    )
+    registros = []
+    for dia in livres:
+        sorteio = random.Random(dia.toordinal())
+        for posicao, (matricula, turma) in enumerate(alunos):
+            frequencia = FREQUENCIAS_FICTICIAS[posicao % len(FREQUENCIAS_FICTICIAS)]
+            if sorteio.random() >= frequencia:
+                continue
+            # Cada turma come sempre no mesmo refeitório.
+            terminal = terminais[turma % len(terminais)]
+            hora = timezone.make_aware(datetime.combine(dia, time(11))) + timedelta(
+                seconds=sorteio.randrange(2 * 60 * 60)
+            )
+            registros.append(
+                Registro(
+                    id=uuid.uuid4(),
+                    aluno_id=matricula,
+                    turma_id=turma,
+                    refeitorio_id=terminal.refeitorio_id,
+                    terminal=terminal,
+                    data=dia,
+                    refeicao=Refeicao.ALMOCO,
+                    tipo=Tipo.PRESENCA,
+                    vai_comer=True,
+                    registrado_em=hora,
+                )
+            )
+    Registro.objects.bulk_create(registros, batch_size=1000)
 
 
 def limpar_nome(texto):

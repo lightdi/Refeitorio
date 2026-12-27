@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "cadastros",
     "refeicoes",
     "cardapios",
+    "relatorios",
 ]
 
 MIDDLEWARE = [
@@ -105,3 +106,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_ROOT = os.environ.get("PASTA_FOTOS") or BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# "Quase nunca almoça": menos que este percentual dos dias com refeição.
+RELATORIO_LIMITE_QUASE_NUNCA = int(
+    os.environ.get("RELATORIO_LIMITE_QUASE_NUNCA") or "20"
+)

@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Relatórios{% endblock %}
+{% block conteudo %}
+<div>
+  <h1>Relatórios</h1>
+  {% if filtro %}<p class="m-0 text-secondary">{{ refeicao }}, de {{ filtro.inicio|date:"d/m/Y" }} a {{ filtro.fim|date:"d/m/Y" }}, <span data-resumo="dias">{{ resumo.dias }}</span> {% if um_dia_so %}dia{% else %}dias{% endif %} com refeição</p>{% endif %}
+</div>
+<div class="card"><div class="card-body">
+  <form class="filtros">
+    <label>Início
+      <input class="form-control" type="date" name="inicio" value="{{ escolha.inicio }}">
+    </label>
+    <label>Fim
+      <input class="form-control" type="date" name="fim" value="{{ escolha.fim }}">
+    </label>
+    <label>Refeição
+      <select class="form-control form-select" name="refeicao">
+        {% for valor, rotulo in refeicoes %}<option value="{{ valor }}"{% if valor == escolha.refeicao or not escolha.refeicao and valor == "almoco" %} selected{% endif %}>{{ rotulo }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Refeitório
+      <select class="form-control form-select" name="refeitorio">
+        <option value="">Todos os refeitórios</option>
+        {% for opcao in refeitorios %}<option value="{{ opcao.pk }}"{% if opcao.pk|stringformat:"s" == escolha.refeitorio %} selected{% endif %}>{{ opcao.nome }}{% if not opcao.ativo %} (inativo){% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Curso
+      <select class="form-control form-select" name="curso">
+        <option value="">Todos os cursos</option>
+        {% for opcao in cursos %}<option value="{{ opcao.pk }}"{% if opcao.pk|stringformat:"s" == escolha.curso %} selected{% endif %}>{{ opcao.nome }}{% if not opcao.ativo %} (inativo){% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Turma
+      <select class="form-control form-select" name="turma">
+        <option value="">Todas as turmas</option>
+        {% regroup turmas by curso as grupos %}
+        {% for grupo in grupos %}<optgroup label="{{ grupo.grouper.nome }}">
+          {% for opcao in grupo.list %}<option value="{{ opcao.pk }}"{% if opcao.pk|stringformat:"s" == escolha.turma %} selected{% endif %}>{{ opcao.nome }}{% if not opcao.ativa %} (inativa){% endif %}</option>
+          {% endfor %}
+        </optgroup>{% endfor %}
+      </select>
+    </label>
+    <label>Agrupar por
+      <select class="form-control form-select" name="agrupar">
+        <option value="dia">Dia</option>
+        <option value="semana"{% if escolha.agrupar == "semana" %} selected{% endif %}>Semana</option>
+        <option value="mes"{% if escolha.agrupar == "mes" %} selected{% endif %}>Mês</option>
+      </select>
+    </label>
+    <button class="btn btn-secondary">Ver</button>
+  </form>
+</div></div>
+{% if erro %}
+<div class="alert alert-danger" role="alert">{{ erro }}</div>
+<div><a class="btn btn-secondary" href="{% url 'relatorios' %}">Ver os últimos 30 dias</a></div>
+{% else %}
+{# O período vai no endereço: depois da meia-noite, o padrão já seria outro. #}
+{% if alunos is not None %}
+<div class="alert alert-warning aviso-com-botao">
+  <div data-aviso="dados-de-menores"><strong>O arquivo tem dados de menores de idade.</strong> Não repasse.</div>
+  <a class="btn btn-primary" data-exportar href="{% url 'relatorios_excel' %}{% querystring inicio=escolha.inicio fim=escolha.fim %}">Exportar para Excel</a>
+</div>
+{% else %}
+<div class="d-flex justify-content-end">
+  <a class="btn btn-primary" data-exportar href="{% url 'relatorios_excel' %}{% querystring inicio=escolha.inicio fim=escolha.fim %}">Exportar para Excel</a>
+</div>
+{% endif %}
+{% if adesao_antiga %}
+<div class="alert alert-warning" data-aviso="adesao-antiga"><strong>A adesão usa os alunos ativos de hoje.</strong> O período começa há mais de 6 meses, então ela pode não ser confiável.</div>
+{% endif %}
+{% if sem_refeicao %}
+<div class="alert alert-warning" data-aviso="sem-refeicao">Nenhuma refeição registrada com esses filtros.</div>
+{% endif %}
+
+<div class="cartoes">
+  <div class="card"><div class="card-body">
+    <h2 class="cartao-titulo">Refeições no período</h2>
+    <p class="cartao-numero text-primary" data-resumo="refeicoes">{{ resumo.refeicoes }}</p>
+  </div></div>
+  <div class="card"><div class="card-body">
+    <h2 class="cartao-titulo">Média por dia</h2>
+    <p class="cartao-numero" data-resumo="media_por_dia">{{ resumo.media_por_dia }}</p>
+  </div></div>
+  <div class="card"><div class="card-body">
+    <h2 class="cartao-titulo">Adesão</h2>
+    <p class="cartao-numero" data-resumo="adesao">{{ resumo.adesao }}</p>
+    {% if filtro.refeitorio %}<p class="cartao-nota">Não vale com filtro de refeitório</p>{% endif %}
+  </div></div>
+  <div class="card"><div class="card-body">
+    <h2 class="cartao-titulo">Média por quem almoçou</h2>
+    <p class="cartao-numero" data-resumo="media_por_aluno">{{ resumo.media_por_aluno }}</p>
+    <p class="cartao-nota">refeições no período</p>
+  </div></div>
+</div>
+
+{% if not sem_refeicao %}
+{% include "relatorios/conta.html" with conta=contas.data %}
+{% include "relatorios/conta.html" with conta=contas.refeitorio %}
+<div class="par-de-contas">
+  {% include "relatorios/conta.html" with conta=contas.curso %}
+  {% include "relatorios/conta.html" with conta=contas.dia_da_semana %}
+  {% include "relatorios/conta.html" with conta=contas.item %}
+  {% include "relatorios/conta.html" with conta=contas.horario %}
+</div>
+{% if contas.turma %}{% include "relatorios/conta.html" with conta=contas.turma %}{% endif %}
+{% endif %}
+
+{% if alunos is not None %}
+<section class="card"><div class="card-body d-flex flex-column gap-2">
+  <h2>Alunos que quase nunca almoçam</h2>
+  <p class="m-0 cartao-nota">Menos de {{ limite }}% dos dias com refeição no campus, em qualquer refeitório. Só o perfil Alunos e o superusuário veem esta parte.</p>
+  {% if alunos %}
+  {# No celular cada linha vira um bloco. #}
+  <table class="table align-middle m-0 tabela-de-alunos" id="tabela-quase_nunca" data-conta="quase_nunca">
+    <thead><tr class="d-none d-md-table-row">
+      <th scope="col">Matrícula</th><th scope="col">Nome</th><th scope="col">Turma</th><th scope="col">Refeições</th>
+    </tr></thead>
+    <tbody>
+      {% for aluno in alunos %}
+      <tr class="d-block d-md-table-row py-2" data-linha="{{ aluno.matricula }}">
+        <td class="d-block d-md-table-cell nome">{{ aluno.matricula }}</td>
+        <td class="d-block d-md-table-cell nome fw-semibold" data-campo="nome">{{ aluno.nome }}</td>
+        <td class="d-block d-md-table-cell nome" data-campo="turma">{{ aluno.curso }}, {{ aluno.turma }}</td>
+        <td class="d-block d-md-table-cell"><span data-campo="refeicoes">{{ aluno.refeicoes }} de {{ dias_no_campus }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="m-0">Nenhum aluno nessa situação.</p>
+  {% endif %}
+</div></section>
+{% endif %}
+<script src="{% static 'echarts-6.1.0/echarts.min.js' %}" defer></script>
+<script src="{% static 'graficos.js' %}" defer></script>
+{% endif %}
+{% endblock %}

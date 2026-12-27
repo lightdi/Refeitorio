@@ -208,6 +208,20 @@ def por_dia(filtro):
     return _totais_por(filtro, "data")
 
 
+def por_dia_com_zeros(filtro):
+    """Todo dia do período. Sábado e domingo só entram se houve refeição."""
+    totais = {linha.inicio: linha.total for linha in por_dia(filtro)}
+    dias = (
+        filtro.inicio + timedelta(days=n)
+        for n in range((filtro.fim - filtro.inicio).days + 1)
+    )
+    return [
+        TotalNoPeriodo(dia, totais.get(dia, 0))
+        for dia in dias
+        if dia.weekday() < 5 or dia in totais
+    ]
+
+
 def por_semana(filtro):
     return _totais_por(filtro, TruncWeek("data"))
 
@@ -423,16 +437,9 @@ def _terminais_no_painel(agora, hoje):
 
 
 def _ultimos_dias(hoje):
-    """Os dias corridos até hoje. Sábado e domingo só entram se houve refeição."""
+    """Os dias corridos até hoje."""
     inicio = hoje - timedelta(days=DIAS_NO_PAINEL - 1)
-    filtro = Filtro(inicio, hoje, Refeicao.ALMOCO)
-    totais = {linha.inicio: linha.total for linha in por_dia(filtro)}
-    dias = (inicio + timedelta(days=n) for n in range(DIAS_NO_PAINEL))
-    return [
-        TotalNoPeriodo(dia, totais.get(dia, 0))
-        for dia in dias
-        if dia.weekday() < 5 or dia in totais
-    ]
+    return por_dia_com_zeros(Filtro(inicio, hoje, Refeicao.ALMOCO))
 
 
 def _refeicoes(refeicao):

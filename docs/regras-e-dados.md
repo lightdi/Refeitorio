@@ -165,14 +165,11 @@ Todos têm filtro de período, refeição, refeitório, curso e turma, gráfico,
 | Quem almoçou no dia | Nome, matrícula, turma do dia, refeitório e hora. Dado por aluno |
 
 - **Refeição:** registro de presença com `vai_comer` verdadeiro. Os almoços sem data certa ficam de fora até alguém informar o dia.
-- **Dia com refeição:** dia com ao menos uma refeição registrada, no refeitório filtrado, se houver. O filtro de curso e de turma não muda essa conta.
+- **Dia com refeição:** dia com ao menos uma refeição registrada, no refeitório filtrado, se houver. Feriado e recesso não entram. O filtro de curso e de turma não muda essa conta.
 - **Curso e turma** são os do dia do registro. **Alunos ativos** são os de hoje, porque o sistema não guarda quantos eram em cada dia. Por isso a adesão de um período antigo, como o do ano anterior, não é confiável, e a tela avisa.
 - **Quem vê:** totais, os dois perfis; dados por aluno, só o perfil Alunos e o superusuário, na tela e no Excel.
-| Horário de pico | Registros por faixa de 10 minutos |
-
-- "Dia com refeição" é o que teve ao menos um registro com `vai_comer` verdadeiro. Feriado e recesso não entram na média.
-- A adesão usa os alunos ativos de hoje, então é aproximada para períodos antigos. Diga isso na tela.
 - Com o filtro de refeitório, a adesão não é calculada, porque nenhum aluno pertence a um refeitório.
+- "Quase nunca almoçam" olha o aluno, não o lugar: conta as refeições dele em qualquer refeitório e em qualquer turma, sobre os dias com refeição no campus. Os filtros de curso e de turma só escolhem de quem é a lista, pela turma atual, e o de refeitório não a muda.
 - No cardápio e adesão, mostre sempre o número de dias. Um prato servido duas vezes não prova preferência, e o dia da semana também influencia.
 - O relatório por aluno é restrito e serve para acompanhamento, não para punição.
 

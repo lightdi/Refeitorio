@@ -241,8 +241,11 @@ ESPERADOS = {
         ],
         "por_item_principal": [("Carne", 2, 1), ("Frango", 2, 2)],
         "por_horario": [(time(11, 0), 1), (time(11, 10), 0.25), (time(12, 0), 0.25)],
-        # `quase_nunca` com refeitório fica fora: o spec não diz o que vale para quem
-        # come no outro.
+        # Cavalcante só come em São Gonçalo, e mesmo assim não entra: conta o que o aluno
+        # comeu em qualquer refeitório.
+        "quase_nunca": [
+            ("TESTE004", "Aluno Exemplo Dantas", "Agropecuária", "1º ano", 0, 0),
+        ],
     },
     "curso": {
         "resumo": (7, 5, 1.4, 70, 2.333),
@@ -309,6 +312,15 @@ def test_ca01_limite_de_quase_nunca_e_configuravel(servico, cenario, settings):
 
     assert chamar(servico, "quase_nunca", curso=cenario.info) == [
         ("TESTE002", "Aluno Exemplo Barbosa", "Informática", "1º ano", 1, 20)
+    ]
+
+
+def test_ca03_quase_nunca_conta_o_almoco_da_turma_antiga(servico, cenario):
+    cenario.almeida.turma = cenario.agro_1
+    cenario.almeida.save()
+
+    assert chamar(servico, "quase_nunca", turma=cenario.agro_1) == [
+        ("TESTE004", "Aluno Exemplo Dantas", "Agropecuária", "1º ano", 0, 0)
     ]
 
 

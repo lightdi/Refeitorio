@@ -18,14 +18,15 @@ Regras das contas: "Relatórios", em `docs/regras-e-dados.md`. Aplicação nova 
 - `por_dia(filtro)`, `por_semana(filtro)`, `por_mes(filtro)`: total de cada um. A semana vai de segunda a domingo.
 - `por_dia_da_semana(filtro)`: média por dia com refeição.
 - `por_refeitorio(filtro)`: total, participação e os cursos que comem em cada um. `por_curso(filtro)`: total e participação.
-- `por_turma(filtro)`: adesão. Turma sem aluno ativo não aparece.
+- `por_turma(filtro)`: adesão. Com filtro de refeitório, a adesão é `None`, aqui e no `resumo`. Turma sem aluno ativo não aparece.
 - `por_item_principal(filtro)`: média e quantidade de dias. Um dia com dois principais conta nos dois.
 - `por_horario(filtro)`: a cada 10 minutos, no fuso de Fortaleza, em média por dia com refeição.
-- `quase_nunca(filtro)`: alunos ativos com menos de `RELATORIO_LIMITE_QUASE_NUNCA` (variável de ambiente, padrão 20) por cento dos dias. Inclui quem nunca comeu.
+- `quase_nunca(filtro)`: alunos ativos com menos de `RELATORIO_LIMITE_QUASE_NUNCA` (variável de ambiente, padrão 20) por cento dos dias. Inclui quem nunca comeu. Conta as refeições em qualquer refeitório e turma; curso e turma filtram pela turma atual, e o filtro de refeitório não muda a lista.
 - `quem_comeu(data, refeicao, refeitorio=None, turma=None)`: aluno, turma do dia, refeitório e hora, em ordem de nome.
+- O formato do retorno está no topo de `servidor/relatorios/tests/test_contas_dos_relatorios.py`. Dia, semana, mês ou faixa sem refeição não vem na lista: a tela preenche os vazios.
 - Sem refeição no período, nada divide por zero: listas vazias, totais zero e médias `None`.
 - Cada função faz um número fixo de consultas, que não cresce com os dados.
-- **Dados fictícios:** `gerar_dados_ficticios` passa a criar também almoços de 30 dias úteis até ontem, com horas entre 11h e 13h, nos dois refeitórios. Só para alunos `FICT...`, só nos dias sem registro, e nunca para hoje.
+- **Dados fictícios:** `gerar_dados_ficticios` passa a criar também almoços de 30 dias úteis até ontem, com horas entre 11h e 13h, nos dois refeitórios, com terminais fictícios próprios. Só para alunos `FICT...`, só nos dias sem registro, e nunca para hoje.
 
 ## Critérios de aceite
 

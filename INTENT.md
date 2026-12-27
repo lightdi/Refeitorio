@@ -123,7 +123,7 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 1. **Respondida.** O primeiro modelo de planilha está em `docs/regras-e-dados.md`, em "Modelos de planilha". Outros virão, e a tela tem uma lista para escolher.
 2. Qual é a lista completa de cursos e turmas? Já citados: Informática, Agropecuária, Agroindústria, Meio Ambiente e Educação Física.
 3. Quais serão os horários exatos de café, almoço e janta? Só se sabe que o almoço vai das 11h até umas 13h ou 14h. E quantos almoços saem por dia em cada refeitório?
-4. Quem vê os relatórios? Suposição atual: os dois perfis veem os totais, e só o perfil Alunos e o superusuário veem dados por aluno.
+4. **Respondida.** Os dois perfis veem os totais. Dados por aluno, só o perfil Alunos e o superusuário.
 5. Qual VPS e qual endereço serão usados?
 6. Por quanto tempo guardar os registros individuais? Vale consultar o encarregado de dados do instituto.
 7. **Fase 2.** Qual é o modelo do TV Box, a memória e a versão do Armbian? Suposição atual: Python 3.11 ou mais novo. Modelo informado: MXQ Pro 5G 4K, nome usado em placas com chips diferentes (RK3229, H3, H313). Falta confirmar, nos dois aparelhos, o chip, a memória e se o Armbian roda.
@@ -133,7 +133,9 @@ Pergunte ao responsável antes de implementar qualquer uma destas:
 11. **Respondida.** A tela do aluno mostra só os 4 últimos dígitos da matrícula.
 12. **Fase 2.** Decidido no spec 018: a data aceita vai até 120 dias depois do último registro ou da última sincronização, e voltar para antes deles pede uma segunda confirmação. Passar dos 120 dias, como depois de uma greve, também pede essa confirmação, até 5 anos à frente (spec 024).
 13. **Fase 3.** Com a data muito errada, o HTTPS falha e o terminal não consegue acertar a hora pelo servidor. Decidido: o NTP do próprio sistema tenta primeiro. Se a rede do campus bloquear a porta UDP 123, alguém ajusta a data à mão uma vez, o HTTPS passa a funcionar e o servidor acerta o resto.
-14. **Fase 4.** A média por aluno divide por quem comeu ao menos uma vez, como em `docs/regras-e-dados.md`, ou por alunos ativos, como no protótipo?
+14. **Respondida.** A média por aluno divide por quem comeu ao menos uma vez, e não por alunos ativos, como no protótipo.
+24. **Respondida.** Dia com refeição é o que tem ao menos uma refeição registrada, no refeitório filtrado, se houver.
+25. **Respondida.** Há uma lista de quem almoçou em cada dia, com nome, turma, refeitório e hora, que também sai em Excel. Só o perfil Alunos e o superusuário abrem e exportam.
 15. **Respondida.** O primeiro modelo não traz a turma: vale a escolhida na tela. Contra engano, bastam a prévia, que mostra quem vem de outra turma, e a segunda confirmação acima de 30% de inativos.
 16. **Respondida.** Os modelos de planilha ficam no código, cada um com teste.
 17. **Respondida.** Cada terminal tem na configuração o endereço do servidor e o do backup, que pode estar habilitado ou não. Assim cada refeitório pode usar uma máquina própria ou a mesma. O serviço de backup fica para depois.

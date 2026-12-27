@@ -6,8 +6,8 @@ Leia este arquivo ao começar uma sessão. Atualize-o ao encerrar, como em `spec
 
 ## Onde estamos
 
-- Fases 1, 2 e 3 estão no `development` e no `main`, junto por ordem do responsável.
-- Fase 4 (specs 035 a 038) está só no `development`: painel do dia, relatórios com gráficos e Excel, e quem almoçou no dia. Falta o responsável ver as telas no Render e mandar juntar ao `main`.
+- Fases 1 a 4 estão no `development` e no `main`, junto pelo responsável ou por ordem dele.
+- A fase 4 (specs 035 a 038) trouxe o painel do dia, os relatórios com gráficos e Excel, e quem almoçou no dia. Falta o responsável confirmar as telas no Render.
 - Specs 001 a 038 prontos. O 033 e o 034, pedidos no teste, puseram na tela do aluno o relógio e a última atualização, em vermelho quando a tentativa falha.
 - O ambiente do Render foi criado, com cardápios fictícios. Falta o responsável confirmar o CA-06 do 032.
 - O TV Box usa o `main`. O roteiro de instalação e de quiosque ainda não está no repositório: fica para a fase 5.
@@ -27,7 +27,7 @@ Leia este arquivo ao começar uma sessão. Atualize-o ao encerrar, como em `spec
 
 ## À espera do responsável
 
-1. Ver o painel, os relatórios e "Quem almoçou" no Render, e dizer se a fase 4 vai para o `main`.
+1. Ver o painel, os relatórios e "Quem almoçou" no Render e dizer se estão certos.
 2. Confirmar com o encarregado de dados do campus o Excel com nome de aluno, antes de aluno real.
 3. Terminal desconectado: o painel usa 15 minutos, e a tela "Terminais", 24 horas. Proposto usar 15 minutos nas duas.
 4. Resultado do teste no Render e no TV Box: toque, tamanho da tela, memória com o navegador e leitura da letra pequena do cabeçalho.

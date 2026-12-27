@@ -12,7 +12,7 @@ Quem entra no sistema vê a situação do almoço de hoje, como em `docs/adminis
 ## Contrato
 
 - `GET /` (`painel`), para quem tem perfil:
-  - **Almoçaram hoje:** total e porcentagem dos alunos ativos, sem casas decimais. Os cartões contam só alunos ativos; o gráfico conta todas as refeições, então a barra de hoje pode ser maior se alguém ficou inativo hoje.
+  - **Almoçaram hoje:** total e porcentagem dos alunos ativos, sem casas decimais. Os cartões contam só alunos ativos; o gráfico conta todos os almoços, inclusive de quem ficou inativo depois, então a barra de hoje pode ser maior se alguém ficou inativo hoje.
   - **Sem registro:** alunos ativos que não almoçaram.
   - **Terminais:** cada terminal ativo, com a hora da última sincronização. Há mais de 15 minutos sem sincronizar, aparece como desconectado; se nunca sincronizou, com ou sem token, diz isso.
   - **Refeições nas últimas duas semanas:** os 14 dias corridos até hoje, em gráfico de barras com o valor em cada barra. De segunda a sexta aparece sempre, mesmo com zero; sábado e domingo, só se houve refeição.
@@ -32,7 +32,7 @@ Quem entra no sistema vê a situação do almoço de hoje, como em `docs/adminis
 ## Arquivos
 
 - Criar: `servidor/static/echarts-6.1.0/`, `servidor/static/graficos.js`
-- Alterar: `servidor/contas/views.py`, `servidor/templates/contas/painel.html`, `servidor/static/LEIA-ME.md`, `servidor/static/estilo.css`
+- Alterar: `servidor/relatorios/services.py`, `servidor/contas/views.py`, `servidor/templates/contas/painel.html`, `servidor/static/LEIA-ME.md`, `servidor/static/estilo.css`
 
 ## Fora deste spec
 

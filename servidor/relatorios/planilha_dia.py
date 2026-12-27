@@ -1,14 +1,10 @@
-"""O Excel de quem comeu no dia. Nasce e morre em memória, sem passar pelo disco."""
+"""O Excel de quem comeu no dia. Não fica no servidor: o openpyxl apaga o temporário que usa."""
 
 from io import BytesIO
-from zipfile import ZIP_DEFLATED, ZipFile
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-from openpyxl.drawing.spreadsheet_drawing import SpreadsheetDrawing
 from openpyxl.styles import Font
-from openpyxl.worksheet._writer import WorksheetWriter
-from openpyxl.writer.excel import ExcelWriter
 
 TIPO = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -21,18 +17,6 @@ COLUNAS = (
     ("Refeitório", 18),
     ("Hora", 8),
 )
-
-
-class _EscritorEmMemoria(ExcelWriter):
-    """O do openpyxl monta cada aba num arquivo temporário; este, num `BytesIO`."""
-
-    def write_worksheet(self, ws):
-        ws._drawing = SpreadsheetDrawing()
-        escritor = WorksheetWriter(ws, out=BytesIO())
-        escritor.write()
-        ws._rels = escritor._rels
-        self._archive.writestr(ws.path[1:], escritor.out.getvalue())
-        self.manifest.append(ws)
 
 
 def gerar(alunos):
@@ -58,7 +42,7 @@ def gerar(alunos):
             ],
         )
     saida = BytesIO()
-    _EscritorEmMemoria(livro, ZipFile(saida, "w", ZIP_DEFLATED)).save()
+    livro.save(saida)
     return saida.getvalue()
 
 

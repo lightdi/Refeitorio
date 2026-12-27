@@ -1,7 +1,7 @@
 # 035: servidor: contas dos relatórios
 
 - **Fase:** 4
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** nenhum
 - **Pode ser paralelo com:** nenhum
 

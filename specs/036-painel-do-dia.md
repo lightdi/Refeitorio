@@ -1,7 +1,7 @@
 # 036: servidor: painel do dia
 
 - **Fase:** 4
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 035
 - **Pode ser paralelo com:** 038
 

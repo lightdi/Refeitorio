@@ -1,7 +1,7 @@
 # 038: servidor: quem almoçou no dia
 
 - **Fase:** 4
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 035
 - **Pode ser paralelo com:** 036
 

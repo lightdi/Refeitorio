@@ -1,7 +1,7 @@
 # 037: servidor: tela de relatórios e Excel
 
 - **Fase:** 4
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** 035 e 036
 - **Pode ser paralelo com:** nenhum
 

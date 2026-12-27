@@ -1,0 +1,22 @@
+{
+	admin off
+	persist_config off
+	# O HTTPS termina no Render.
+	auto_https off
+}
+
+:{$PORT:10000} {
+	# O único endereço sem senha. O `rewrite` garante que um caminho disfarçado, como
+	# /api/../saude/, não chegue ao Flask como foi pedido.
+	handle /saude/ {
+		rewrite * /saude/
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	handle {
+		basic_auth {
+			`{$ACESSO_USUARIO}` {$ACESSO_HASH}
+		}
+		reverse_proxy 127.0.0.1:8000
+	}
+}

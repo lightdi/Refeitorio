@@ -1,0 +1,27 @@
+{
+	admin off
+	persist_config off
+	# O HTTPS termina no Render.
+	auto_https off
+}
+
+:{$PORT:10000} {
+	handle_path /static/* {
+		root * /app/staticfiles
+		file_server
+	}
+
+	# A verificação de saúde responde por qualquer endereço.
+	handle /saude/ {
+		reverse_proxy 127.0.0.1:8000 {
+			header_up Host localhost
+		}
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8000 {
+			# Sem isto, o Django recusaria os formulários.
+			header_up X-Forwarded-Proto https
+		}
+	}
+}

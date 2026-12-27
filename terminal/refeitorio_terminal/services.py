@@ -20,13 +20,17 @@ MESMO_ALMOCO = 12 * 60 * 60
 
 
 def situacao_dos_dados(caminho):
-    """A versão, vazia antes da primeira sincronização, e 1 se há algum aluno, ou 0."""
+    """A versão, vazia antes da primeira sincronização, 1 se há algum aluno, ou 0, e a
+    hora da última sincronização, ou None se não houver uma hora válida.
+    """
     with _ler(caminho) as conexao:
-        return conexao.execute(
+        versao, tem_alunos, sincronizacao = conexao.execute(
             "SELECT COALESCE((SELECT valor FROM configuracao WHERE chave = ?), ''), "
-            "EXISTS (SELECT 1 FROM aluno)",
-            (CHAVE_VERSAO,),
+            "EXISTS (SELECT 1 FROM aluno), "
+            "(SELECT valor FROM configuracao WHERE chave = ?)",
+            (CHAVE_VERSAO, relogio.CHAVE_SINCRONIZACAO),
         ).fetchone()
+    return versao, tem_alunos, relogio.ler_instante(sincronizacao)
 
 
 def listar_turmas(caminho):

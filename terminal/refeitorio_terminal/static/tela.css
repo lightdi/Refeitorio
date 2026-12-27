@@ -56,7 +56,11 @@ button {
 .topo-nome { flex: 1; margin: 0 1.25rem; }
 h1 { font-size: 1.875rem; line-height: 1.2; font-weight: 800; }
 .campus { font-size: 1.125rem; line-height: 1.3; }
+.quando { flex: none; text-align: right; white-space: nowrap; }
 .hoje { font-size: 1.25rem; font-weight: 600; }
+/* Algarismos da mesma largura: o texto não treme a cada segundo. */
+.momento { font-size: .875rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+#atualizado:not(:empty)::before { content: " · "; }
 
 /* Curso e turma */
 

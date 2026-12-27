@@ -97,6 +97,9 @@ def quem_almocou_excel(request):
 
 def _ler_filtros(parametros, hoje, refeitorios, turmas):
     """Os argumentos de `quem_comeu`. Filtro vazio é o mesmo que ausente."""
+    # Repetido, valeria só o último, e um último vazio traria mais alunos do que o pedido.
+    if any(len(parametros.getlist(nome)) > 1 for nome in parametros):
+        raise RegraDeCadastro("Um filtro veio repetido no endereço. Escolha de novo.")
     texto = parametros.get("dia", "")
     dia = hoje
     if texto:

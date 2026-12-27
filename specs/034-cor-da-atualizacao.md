@@ -11,7 +11,7 @@ Quem olha a tela do aluno percebe que a última tentativa de falar com o servido
 
 ## Contrato
 
-- **Rotina de sincronização:** cada tentativa grava em `configuracao` a chave `ultima_tentativa`: `ok` se terminou bem, `falhou` se não. Vale o que `sincronizar()` já devolve. Só grava quando o valor muda, para não gastar o cartão do TV Box.
+- **Rotina de sincronização:** cada tentativa grava em `configuracao` a chave `ultima_tentativa`: `ok` se terminou bem, `falhou` se não. Vale o que `sincronizar()` já devolve. Só grava quando o valor muda, para não gastar o cartão do TV Box, e só depois de conferir que o banco não está corrompido.
 - Gravar o resultado nunca muda o que `sincronizar()` devolve nem derruba a rotina: se o banco falhar, segue como hoje. A `ultima_sincronizacao` não muda numa falha.
 - Com a sincronização desligada (sem endereço ou token), não há tentativa e nada é gravado.
 - `GET /` e `HEAD /` ganham `X-Ultima-Tentativa`: `ok`, `falhou` ou vazio, se nunca houve uma ou se o valor gravado é outro. Se o banco falhar, o cabeçalho não vem, como o `X-Atualizado-Em`.
@@ -34,6 +34,7 @@ Quem olha a tela do aluno percebe que a última tentativa de falar com o servido
 - **CA-01:** Dada uma sincronização que dá certo, então `X-Ultima-Tentativa` é `ok`. Dada outra que falha depois, então passa a `falhou`, e `X-Atualizado-Em` e `X-Dados` não mudam. Dando certo de novo, volta a `ok`.
 - **CA-02:** Dado que nunca houve tentativa, ou que o valor gravado é outro, então o cabeçalho vem vazio e a tela abre.
 - **CA-03:** Dado que o resultado não pode ser gravado, quando a tentativa falha, então `sincronizar()` devolve falso, sem exceção, e os registros pendentes continuam no banco.
+- **CA-06:** Dado um banco que já sincronizou e se corrompeu depois, com o servidor fora do ar, quando a tentativa falha, então `sincronizar()` devolve falso e nenhum byte do arquivo muda: ele pode ter almoços ainda não enviados.
 - **CA-04:** (conferido no navegador) O texto e a cor de cada linha da tabela aparecem certos, a mudança vem sozinha, e a lista não recarrega nem perde a posição.
 - **CA-05:** (conferido no navegador) O texto mais longo cabe em 1366 x 768 e em 1280 x 720, numa linha só, sem mudar a altura do cabeçalho.
 

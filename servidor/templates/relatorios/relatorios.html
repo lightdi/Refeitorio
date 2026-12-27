@@ -114,6 +114,9 @@
   <h2>Alunos que quase nunca almoçam</h2>
   <p class="m-0 cartao-nota">Menos de {{ limite }}% dos dias com refeição no campus, em qualquer refeitório. Só o perfil Alunos e o superusuário veem esta parte.</p>
   {% if alunos %}
+  {# Recolhida: podem ser centenas, e os nomes não ficam à vista sem alguém pedir. #}
+  <details>
+  <summary class="py-2 fw-semibold">Ver {{ alunos|length }} aluno{{ alunos|length|pluralize }}</summary>
   {# No celular cada linha vira um bloco. #}
   <table class="table align-middle m-0 tabela-de-alunos" id="tabela-quase_nunca" data-conta="quase_nunca">
     <thead><tr class="d-none d-md-table-row">
@@ -130,6 +133,7 @@
       {% endfor %}
     </tbody>
   </table>
+  </details>
   {% else %}
   <p class="m-0">Nenhum aluno nessa situação.</p>
   {% endif %}

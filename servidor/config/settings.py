@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "cadastros",
     "refeicoes",
     "cardapios",
+    "relatorios",
 ]
 
 MIDDLEWARE = [
@@ -105,3 +106,19 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_ROOT = os.environ.get("PASTA_FOTOS") or BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# "Quase nunca almoça": menos que este percentual dos dias com refeição.
+RELATORIO_LIMITE_QUASE_NUNCA = int(
+    os.environ.get("RELATORIO_LIMITE_QUASE_NUNCA") or "20"
+)
+
+# Só acrescenta: cada exportação de dados de aluno sai no console. O resto é o do Django.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {
+        "relatorios.views_dia": {"handlers": ["console"], "level": "INFO"},
+        "relatorios.views": {"handlers": ["console"], "level": "INFO"},
+    },
+}

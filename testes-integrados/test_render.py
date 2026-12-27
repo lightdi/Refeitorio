@@ -406,7 +406,10 @@ def test_ca04_com_o_token_os_alunos_aparecem_e_o_almoco_chega(servidor, borda):
     chegou = esperar(
         lambda: consultar(
             "SELECT r.aluno_id, f.nome FROM refeicoes_registro r "
-            "JOIN cadastros_refeitorio f ON f.id = r.refeitorio_id WHERE r.vai_comer"
+            "JOIN cadastros_refeitorio f ON f.id = r.refeitorio_id "
+            "JOIN refeicoes_terminal t ON t.id = r.terminal_id "
+            # O servidor de teste já nasce com almoços fictícios, de outros terminais.
+            "WHERE r.vai_comer AND t.nome = 'Terminal Exemplo'"
         ),
         "almoço no servidor",
     )

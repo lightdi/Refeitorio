@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block titulo %}Quem almoçou{% endblock %}
+{% block conteudo %}
+<div><h1>Quem almoçou</h1>{% if dia %}<p class="m-0 text-secondary">{{ refeicao }} de {{ dia|date:"l, d/m/Y"|lower }}</p>{% endif %}</div>
+<div class="card"><div class="card-body">
+  <form class="filtros">
+    <label>Dia
+      <input class="form-control" type="date" name="dia" value="{{ escolha.dia }}" max="{{ hoje|date:'Y-m-d' }}">
+    </label>
+    <label>Refeição
+      <select class="form-control form-select" name="refeicao">
+        {% for valor, rotulo in refeicoes %}<option value="{{ valor }}"{% if valor == escolha.refeicao or not escolha.refeicao and valor == "almoco" %} selected{% endif %}>{{ rotulo }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Refeitório
+      <select class="form-control form-select" name="refeitorio">
+        <option value="">Todos os refeitórios</option>
+        {% for opcao in refeitorios %}<option value="{{ opcao.pk }}"{% if opcao.pk|stringformat:"s" == escolha.refeitorio %} selected{% endif %}>{{ opcao.nome }}{% if not opcao.ativo %} (inativo){% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Turma
+      <select class="form-control form-select" name="turma">
+        <option value="">Todas as turmas</option>
+        {% regroup turmas by curso as grupos %}
+        {% for grupo in grupos %}<optgroup label="{{ grupo.grouper.nome }}">
+          {% for opcao in grupo.list %}<option value="{{ opcao.pk }}"{% if opcao.pk|stringformat:"s" == escolha.turma %} selected{% endif %}>{{ opcao.nome }}{% if not opcao.ativa %} (inativa){% endif %}</option>
+          {% endfor %}
+        </optgroup>{% endfor %}
+      </select>
+    </label>
+    <button class="btn btn-secondary">Ver</button>
+  </form>
+</div></div>
+{% if erro %}
+<div class="alert alert-danger" role="alert">{{ erro }}</div>
+<div><a class="btn btn-secondary" href="{% url 'quem_almocou' %}">Ver o almoço de hoje</a></div>
+{% else %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <p class="m-0"><strong>{{ alunos|length }} aluno{{ alunos|length|pluralize }}</strong></p>
+  <nav class="d-flex flex-wrap gap-2" aria-label="Outros dias">
+    {% if anterior %}<a class="btn btn-secondary" href="{% querystring dia=anterior %}">Dia anterior</a>{% endif %}
+    {% if seguinte %}<a class="btn btn-secondary" href="{% querystring dia=seguinte %}">Dia seguinte</a>{% endif %}
+  </nav>
+</div>
+<div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <span><strong>O arquivo tem dados de menores de idade.</strong> Não repasse.</span>
+  {# Com o dia no endereço: depois da meia-noite, "hoje" já seria outro. #}
+  <a class="btn btn-primary" href="{% url 'quem_almocou_excel' %}{% querystring dia=escolha.dia %}">Exportar para Excel</a>
+</div>
+{% if alunos %}
+{# No celular cada linha vira um bloco. #}
+<div class="card overflow-hidden">
+  <table class="table table-borderless align-middle m-0" style="--bs-table-bg: transparent">
+    <thead><tr class="d-none d-md-table-row bg-body border-bottom">
+      <th class="p-3">Nome</th><th class="p-3">Matrícula</th><th class="p-3">Curso</th><th class="p-3">Turma</th><th class="p-3">Refeitório</th><th class="p-3">Hora</th>
+    </tr></thead>
+    <tbody>
+      {% for aluno in alunos %}
+      <tr class="d-block d-md-table-row py-2 {% if not forloop.last %}border-bottom{% endif %}">
+        <td class="d-block d-md-table-cell px-3 py-1 fw-semibold nome">{{ aluno.nome }}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 nome">{{ aluno.matricula }}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 nome">{{ aluno.curso }}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 nome">{{ aluno.turma }}</td>
+        <td class="d-block d-md-table-cell px-3 py-1 nome">{{ aluno.refeitorio }}</td>
+        <td class="d-block d-md-table-cell px-3 py-1">{{ aluno.hora|time:"H:i" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card"><div class="card-body">Ninguém registrado com esses filtros.</div></div>
+{% endif %}
+{% endif %}
+{% endblock %}

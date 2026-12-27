@@ -1,7 +1,7 @@
 # 032: ambiente de teste no Render
 
 - **Fase:** 3
-- **Situação:** Rascunho
+- **Situação:** Aprovado
 - **Depende de:** todos da fase, menos o 031
 - **Pode ser paralelo com:** 031
 
@@ -19,6 +19,20 @@ O responsável testa o servidor e a tela do aluno pelo navegador, sem instalar n
 - O terminal é cadastrado como no uso real: o responsável gera o token na tela "Terminais" e o cola no Render. Sem token, a tela mostra "Aguardando os dados do servidor".
 - `render/LEIA-ME.md` ensina, em passos curtos, a criar, testar e apagar o ambiente, e diz o que some quando o serviço dorme.
 
+**Nomes fixos:**
+
+| Item | Servidor | Terminal |
+|---|---|---|
+| Imagem, com a raiz do repositório como contexto | `render/servidor/Dockerfile` | `render/terminal/Dockerfile` |
+| Preenchidas por quem cria | `ADMIN_USUARIO`, `ADMIN_SENHA` | `ACESSO_USUARIO`, `ACESSO_SENHA`, `TERMINAL_SERVIDOR_URL`, `TERMINAL_TOKEN` |
+| Obrigatórias para subir | `ADMIN_USUARIO`, `ADMIN_SENHA`, `CHAVE_SECRETA`, `BANCO_SENHA` | `ACESSO_USUARIO`, `ACESSO_SENHA` |
+| Definidas pelo Render | `PORT`, `RENDER_EXTERNAL_HOSTNAME`, `BANCO_*`, `CHAVE_SECRETA` | `PORT` |
+
+- O HTTPS termina no Render, e o Caddy recebe HTTP. Ele informa `https` ao Django, senão os formulários são recusados. O endereço permitido vem de `RENDER_EXTERNAL_HOSTNAME`.
+- `DEPURAR=1` vale só para o comando dos dados fictícios, nunca para o Gunicorn.
+- Se um dos processos do contêiner morrer, o contêiner para com erro, e o Render o sobe de novo.
+- Os contêineres rodam sem root, e a senha de acesso fica no Caddy só embaralhada.
+
 ## Critérios de aceite
 
 - **CA-01:** Dadas as duas imagens no Docker local, quando sobem com as variáveis do Render, então `/saude/` responde nas duas, e as telas abrem com estilo e imagens.
@@ -30,7 +44,7 @@ O responsável testa o servidor e a tela do aluno pelo navegador, sem instalar n
 
 ## Arquivos
 
-- Criar: `render.yaml`, `render/`
+- Criar: `render.yaml`, `render/`, `testes-integrados/test_render.py`
 - Alterar: `.gitignore`, se preciso, e `CLAUDE.md` só com o ok do responsável
 
 ## Fora deste spec

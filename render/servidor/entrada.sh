@@ -12,6 +12,7 @@ export ORIGENS_CONFIAVEIS="https://${RENDER_EXTERNAL_HOSTNAME:-}"
 python manage.py migrate --noinput
 # O comando recusa rodar fora do desenvolvimento: DEPURAR=1 vale só para ele.
 DEPURAR=1 python manage.py gerar_dados_ficticios
+python manage.py shell -c "$(cat /render/cardapios.py)"
 python manage.py shell -c "$(cat /render/superusuario.py)"
 unset ADMIN_SENHA
 

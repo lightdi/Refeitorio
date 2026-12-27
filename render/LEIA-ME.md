@@ -34,14 +34,15 @@ Sem o token, a tela pede primeiro a data e a hora e depois mostra "Aguardando os
 2. A tela do aluno pede usuário e senha.
 3. Os cursos, turmas e alunos fictícios aparecem na tela do aluno.
 4. Registre um almoço na tela do aluno e, depois de alguns instantes, abra **Terminais** na área administrativa: olhe **Última sincronização** e **Recusados**. Isso mostra que o terminal sincronizou, não o almoço: nenhuma tela mostra os almoços ainda.
-5. Cadastre um cardápio na área administrativa e veja se chega à tela do aluno. Pode levar até 5 minutos.
+5. O almoço do dia aparece na tela do aluno, com foto. O servidor cria cardápios fictícios para esta semana e a próxima, a cada vez que sobe, e só nos dias vazios.
+6. Mude um cardápio na área administrativa e veja se a mudança chega à tela do aluno. Pode levar até 5 minutos.
 
 ## O que some
 
 - O serviço grátis **dorme** depois de 15 minutos sem acesso. O primeiro acesso seguinte leva cerca de 1 minuto. Abra primeiro o servidor e depois o terminal.
 - Enquanto o terminal dorme, ele não sincroniza.
 - Ao dormir ou implantar de novo, o terminal **perde tudo o que guardava**, inclusive os almoços ainda não enviados. Ele baixa os alunos de novo. Sem o token, pede a data outra vez.
-- No servidor, o que está no banco continua, mas as **fotos** enviadas somem.
+- No servidor, o que está no banco continua, mas as **fotos** que você enviar somem. As dos cardápios fictícios voltam sozinhas.
 - O **banco grátis vence 30 dias** depois de criado. Há mais 14 dias antes de o Render apagá-lo.
 - Os dois serviços dividem 750 horas grátis por mês, e a conta só pode ter um banco grátis.
 

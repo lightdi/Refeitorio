@@ -22,7 +22,8 @@ RUN useradd --create-home --uid 1000 refeitorio \
 COPY servidor/ .
 RUN CHAVE_SECRETA=so-para-montar-a-imagem python manage.py collectstatic --noinput
 
-COPY render/comum.sh render/servidor/entrada.sh render/servidor/superusuario.py render/servidor/Caddyfile /render/
+COPY render/comum.sh render/servidor/entrada.sh render/servidor/superusuario.py render/servidor/cardapios.py render/servidor/Caddyfile /render/
+COPY terminal/refeitorio_terminal/static/pratos /render/pratos
 
 USER refeitorio
 CMD ["bash", "/render/entrada.sh"]

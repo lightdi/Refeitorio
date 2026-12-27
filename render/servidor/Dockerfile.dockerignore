@@ -3,6 +3,7 @@
 !servidor
 !render/comum.sh
 !render/servidor
+!terminal/refeitorio_terminal/static/pratos
 
 # Segredos
 **/.env

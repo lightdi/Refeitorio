@@ -4,6 +4,8 @@ A cor e o texto (CA-04 e CA-05) são conferidos no navegador. Aqui a rotina fala
 servidor falso, e o resultado é lido no cabeçalho da tela. Os dados são inventados.
 """
 
+import sqlite3
+from contextlib import closing
 from datetime import datetime, timedelta
 
 import pytest
@@ -114,3 +116,41 @@ def test_ca03_resultado_que_nao_pode_ser_gravado_nao_atrapalha_a_rotina(
     servidor.falhas = [responder_erro(500)]
     assert ciclo() is False
     assert ver_tela().get(CABECALHO) == "falhou"
+
+
+def estragar_raiz(caminho, tabela):  # noqa: F811
+    """Estraga a página raiz da tabela, com o banco inteiro já fora do WAL."""
+    with closing(sqlite3.connect(caminho, isolation_level=None)) as conexao:
+        assert conexao.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0] == 0
+        ((raiz,),) = conexao.execute(
+            "SELECT rootpage FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (tabela,),
+        )
+        ((tamanho,),) = conexao.execute("PRAGMA page_size")
+    with open(caminho, "r+b") as arquivo:
+        arquivo.seek((raiz - 1) * tamanho)
+        arquivo.write(b"\xa5" * tamanho)
+
+
+def ler_bytes(caminho):  # noqa: F811
+    """O arquivo e o WAL, sem abrir o banco: o que ficasse só no WAL também é mudança."""
+    wal = caminho.with_name(caminho.name + "-wal")
+    return caminho.read_bytes(), wal.read_bytes() if wal.exists() else b""
+
+
+@pytest.mark.parametrize("tabela", ["registro", "aluno"])
+def test_ca06_falha_nao_escreve_no_banco_que_se_corrompeu_depois(
+    caminho, servidor, ciclo, tabela  # noqa: F811
+):
+    # Já sincronizou: a tabela da rotina existe, e o resultado guardado é outro.
+    assert ciclo() is True
+    semear(caminho, 3)
+    estragar_raiz(caminho, tabela)
+    antes = ler_bytes(caminho)
+    servidor.parar()
+
+    assert ciclo() is False
+
+    # Sem comparar direto no `assert`, que mostraria o arquivo inteiro.
+    mudou = ler_bytes(caminho) != antes
+    assert not mudou, "a rotina escreveu num banco corrompido"

@@ -13,7 +13,7 @@ import sqlite3
 import sys
 import time
 import traceback
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from datetime import datetime, timedelta
 from itertools import islice
 from pathlib import Path
@@ -23,6 +23,7 @@ from .banco import FUSO
 from .excecoes import AjusteFalhou
 from .rede import ConfiguracaoInvalida, Falha, Servidor
 from .relogio import CHAVE_SINCRONIZACAO, DATA_FIXA
+from .services import CHAVE_TENTATIVA
 
 # Em segundos.
 PRAZO_DA_REDE = 10
@@ -68,20 +69,23 @@ log = logging.getLogger(__name__)
 
 def sincronizar(configuracao, mesmo_sem_pendentes=True):
     """Faz um ciclo. Devolve se o servidor respondeu e tudo foi gravado."""
+    deu_certo = False
+    preparado = None  # o resultado só é anotado num banco que passou por `_preparar`
     try:
         servidor = _ler_servidor(configuracao)
         caminho = configuracao["TERMINAL_BANCO"]
         _preparar(caminho)
+        preparado = caminho
         ligou_em = _descobrir_quando_ligou(servidor)
         _acertar_relogio(caminho, ligou_em, configuracao["TERMINAL_AJUSTAR_RELOGIO"])
         # Aqui também corrige o que foi registrado durante o ajuste.
         lote, versao = _ler_lote(caminho, set(), ligou_em)
-        if not lote and not mesmo_sem_pendentes:
-            return True
-        _trocar_com_o_servidor(servidor, caminho, ligou_em, lote, versao)
-        nomes = _ler_nomes_das_fotos(caminho)
-        fotos.atualizar(servidor, nomes, configuracao["TERMINAL_FOTOS"], PRAZO_DA_REDE)
-        return True
+        if lote or mesmo_sem_pendentes:
+            _trocar_com_o_servidor(servidor, caminho, ligou_em, lote, versao)
+            nomes = _ler_nomes_das_fotos(caminho)
+            pasta = configuracao["TERMINAL_FOTOS"]
+            fotos.atualizar(servidor, nomes, pasta, PRAZO_DA_REDE)
+        deu_certo = True
     except Falha as erro:
         log.warning("Não sincronizou: %s.", erro)
     except sqlite3.Error as erro:
@@ -90,7 +94,23 @@ def sincronizar(configuracao, mesmo_sem_pendentes=True):
         # Sem a mensagem, que pode citar um aluno. O próximo ciclo tenta de novo.
         onde = "".join(traceback.format_tb(erro.__traceback__))
         log.error("Não sincronizou: %s em\n%s", type(erro).__name__, onde)
-    return False
+    if preparado is not None:
+        _anotar_tentativa(preparado, deu_certo)
+    return deu_certo
+
+
+def _anotar_tentativa(caminho, deu_certo):
+    """Para a tela. Só grava quando muda, para não gastar o cartão do aparelho."""
+    valor = "ok" if deu_certo else "falhou"
+    # É só um aviso: sem conseguir gravar, o ciclo vale do mesmo jeito.
+    with suppress(Exception):
+        with _abrir(caminho) as conexao:
+            anterior = conexao.execute(
+                "SELECT valor FROM configuracao WHERE chave = ?", (CHAVE_TENTATIVA,)
+            ).fetchone()
+        if anterior != (valor,):
+            with _gravar(caminho) as conexao:
+                _definir(conexao, CHAVE_TENTATIVA, valor)
 
 
 def _ler_servidor(configuracao):
@@ -242,11 +262,7 @@ def _gravar_resultado(caminho, lote, resposta, instante):
             "VALUES (?, ?, ?)",
             [(r["id"], r["registrado_em"], agora.isoformat()) for r in recusados],
         )
-        conexao.execute(
-            "INSERT INTO configuracao (chave, valor) VALUES (?, ?) "
-            "ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
-            (CHAVE_SINCRONIZACAO, instante.isoformat()),
-        )
+        _definir(conexao, CHAVE_SINCRONIZACAO, instante.isoformat())
         for tabela in ("registro", "registro_incerto"):
             conexao.execute(
                 f"DELETE FROM {tabela} WHERE enviado = 1 AND data < ?", (antes_de,)
@@ -255,6 +271,14 @@ def _gravar_resultado(caminho, lote, resposta, instante):
         log.info("Registros enviados: %s.", len(aceitos))
     for registro in recusados:
         log.warning("O servidor recusou o registro %s, que fica guardado.", registro["id"])
+
+
+def _definir(conexao, chave, valor):
+    conexao.execute(
+        "INSERT INTO configuracao (chave, valor) VALUES (?, ?) "
+        "ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
+        (chave, valor),
+    )
 
 
 def _receber_pacote(caminho, resposta):

@@ -141,9 +141,17 @@ function mostrarMomento(cabecalhos) {
   // Sem o cabeçalho, o banco falhou: fica o que já estava na tela.
   if (atualizado === null) return;
   const [, mes, dia] = atualizado.slice(0, 10).split("-");
-  el("atualizado").textContent = atualizado
-    ? `Atualizado em ${dia}/${mes} às ${atualizado.slice(11, 16)}`
-    : "Ainda não atualizado";
+  const quando = atualizado && `${dia}/${mes} às ${atualizado.slice(11, 16)}`;
+  const falhou = cabecalhos.get("X-Ultima-Tentativa") === "falhou";
+  // Num elemento próprio, para o fundo vermelho não pegar o separador.
+  const texto = document.createElement("span");
+  if (falhou) {
+    texto.className = "nao-atualizou";
+    texto.textContent = quando ? `Não atualizou. Última: ${quando}` : "Não atualizou";
+  } else {
+    texto.textContent = quando ? `Atualizado em ${quando}` : "Ainda não atualizado";
+  }
+  el("atualizado").replaceChildren(texto);
 }
 
 // Dia e versão dos dados

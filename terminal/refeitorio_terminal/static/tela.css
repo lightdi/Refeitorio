@@ -61,6 +61,8 @@ h1 { font-size: 1.875rem; line-height: 1.2; font-weight: 800; }
 /* Algarismos da mesma largura: o texto não treme a cada segundo. */
 .momento { font-size: .875rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
 #atualizado:not(:empty)::before { content: " · "; }
+/* O vermelho do botão "Não". Num elemento em linha, o fundo não muda a altura. */
+.nao-atualizou { padding: .0625rem .375rem; border-radius: .25rem; background: #B3161B; }
 
 /* Curso e turma */
 

@@ -17,20 +17,26 @@ TIPO = "presenca"
 CHAVE_ESCOLHA = "ultima_turma"
 # Em segundos ligados: com mais que isto entre dois toques, já é o almoço de outro dia.
 MESMO_ALMOCO = 12 * 60 * 60
+# Gravada pela rotina de sincronização: "ok" ou "falhou".
+CHAVE_TENTATIVA = "ultima_tentativa"
 
 
 def situacao_dos_dados(caminho):
-    """A versão, vazia antes da primeira sincronização, 1 se há algum aluno, ou 0, e a
-    hora da última sincronização, ou None se não houver uma hora válida.
+    """A versão, vazia antes da primeira sincronização, 1 se há algum aluno, ou 0, a
+    hora da última sincronização, ou None se não houver uma hora válida, e o resultado
+    da última tentativa, "ok", "falhou" ou vazio.
     """
     with _ler(caminho) as conexao:
-        versao, tem_alunos, sincronizacao = conexao.execute(
+        versao, tem_alunos, sincronizacao, tentativa = conexao.execute(
             "SELECT COALESCE((SELECT valor FROM configuracao WHERE chave = ?), ''), "
             "EXISTS (SELECT 1 FROM aluno), "
+            "(SELECT valor FROM configuracao WHERE chave = ?), "
             "(SELECT valor FROM configuracao WHERE chave = ?)",
-            (CHAVE_VERSAO, relogio.CHAVE_SINCRONIZACAO),
+            (CHAVE_VERSAO, relogio.CHAVE_SINCRONIZACAO, CHAVE_TENTATIVA),
         ).fetchone()
-    return versao, tem_alunos, relogio.ler_instante(sincronizacao)
+    if tentativa not in ("ok", "falhou"):
+        tentativa = ""
+    return versao, tem_alunos, relogio.ler_instante(sincronizacao), tentativa
 
 
 def listar_turmas(caminho):

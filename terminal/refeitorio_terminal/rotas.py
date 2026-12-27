@@ -64,13 +64,15 @@ def tela_do_aluno():
 def _cabecalhos_dos_dados():
     """Sem eles, a tela sabe que o banco falhou e não recarrega nada."""
     try:
-        versao, tem_alunos, sincronizacao = services.situacao_dos_dados(_caminho())
+        situacao = services.situacao_dos_dados(_caminho())
     except (sqlite3.Error, OSError):
         return {}
+    versao, tem_alunos, sincronizacao, tentativa = situacao
     return {
         "X-Dados": versao,
         "X-Tem-Alunos": str(tem_alunos),
         "X-Atualizado-Em": sincronizacao.isoformat() if sincronizacao else "",
+        "X-Ultima-Tentativa": tentativa,
     }
 
 

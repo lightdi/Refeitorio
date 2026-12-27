@@ -12,8 +12,8 @@ Os relatórios do `INTENT.md` numa tela só, com filtros, gráficos, tabelas e e
 ## Contrato
 
 - `GET /relatorios/` (`relatorios`), no menu, para os perfis Cardápio e Alunos e para o superusuário.
-- **Filtros** na URL: `inicio`, `fim`, `refeicao`, `refeitorio`, `curso` e `turma`. Sem nada, os 30 dias corridos até hoje, almoço. Valor inválido, período recusado pelo spec 035, id que não existe ou turma de outro curso: a tela explica e não mostra conta nenhuma, sem erro 500. O Excel, nesses casos, volta para a tela com a mesma mensagem.
-- Mostra todas as contas do spec 035, menos `quem_comeu`, cada uma com gráfico e tabela. `agrupar` (`dia`, `semana` ou `mes`) escolhe o primeiro gráfico; sem nada, dia. O Excel traz os três. No gráfico por dia, segunda a sexta aparecem mesmo com zero; sábado e domingo, só se houve refeição.
+- **Filtros** na URL: `inicio`, `fim`, `refeicao`, `refeitorio`, `curso` e `turma`. Sem nada, os 30 dias corridos até hoje, almoço. Valor inválido, período recusado pelo spec 035, id que não existe, turma de outro curso, `agrupar` desconhecido ou filtro repetido no endereço: a tela explica e não mostra conta nenhuma, sem erro 500. O Excel, nesses casos, volta para a tela com a mesma mensagem.
+- Mostra todas as contas do spec 035, menos `quem_comeu`, cada uma com gráfico e tabela; o resumo e os alunos que quase nunca almoçam vão sem gráfico. A média por aluno tem o rótulo "Média por quem almoçou", porque a conta não inclui quem nunca comeu, e aparece também com filtro de refeitório. Na tela, porcentagem inteira e médias com no máximo uma casa; no Excel, o número sem arredondar. `agrupar` (`dia`, `semana` ou `mes`) escolhe o primeiro gráfico; sem nada, dia. O Excel traz os três. No gráfico por dia, segunda a sexta aparecem mesmo com zero; sábado e domingo, só se houve refeição.
 - Com filtro de refeitório, a adesão aparece como "–", e a adesão por turma não aparece, nem na tela nem no Excel.
 - **Alunos que quase nunca almoçam:** só para o perfil Alunos e o superusuário. Para o perfil Cardápio, o servidor nem calcula nem manda.
 - Se o período começa há mais de 6 meses, a tela avisa que a adesão usa os alunos ativos de hoje.

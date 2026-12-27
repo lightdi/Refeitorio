@@ -45,7 +45,7 @@ Dois agentes nunca trabalham ao mesmo tempo no mesmo spec.
 
 **Quem roda os testes:** o codificador roda os do spec enquanto trabalha e a suíte completa uma vez, no fim. O revisor roda a completa, antes de ler o código. A completa roda por `.claude/scripts/testar.sh servidor` ou `terminal`, em 4 partes e em cerca de um minuto.
 
-**Modelo:** o codificador usa Sonnet, em teste por 3 specs. Se houver mais reprovações do que antes, volta para `inherit`. O testador e o revisor ficam em `inherit`.
+**Modelo:** o codificador usa Sonnet. O teste, nos specs 032 a 034, foi aprovado, e o balanço está em `docs/estado.md`. Se as reprovações aumentarem, volta para `inherit`. O testador e o revisor ficam em `inherit`.
 
 **Relatórios:** no máximo 15 linhas, sem contar a lista de defeitos do revisor. A tabela de critérios vai só no corpo do PR.
 

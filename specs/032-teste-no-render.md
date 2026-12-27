@@ -13,7 +13,7 @@ O responsável testa o servidor e a tela do aluno pelo navegador, sem instalar n
 
 - Tudo fica em `render/`, mais o `render.yaml` na raiz. Nada disso vai para o TV Box nem para a VPS, e o código das duas aplicações não muda.
 - O `render.yaml` descreve um PostgreSQL 17 e dois serviços web com Docker, no plano gratuito, a partir do `development`. Nenhum segredo no arquivo: a chave do Django é gerada pelo Render, e as senhas são digitadas por quem cria o ambiente.
-- **Servidor:** o Caddy atende a porta que o Render define, entrega os estáticos e repassa ao Gunicorn, que só escuta por dentro. Ao subir: migrações, dados fictícios e o superusuário, cada um só se faltar.
+- **Servidor:** o Caddy atende a porta que o Render define, entrega os estáticos e repassa ao Gunicorn, que só escuta por dentro. Ao subir: migrações, dados fictícios, cardápios fictícios do almoço (esta semana e a próxima, só nos dias vazios) e o superusuário, cada um só se faltar.
 - **Terminal:** o Caddy pede usuário e senha antes de qualquer página, menos `/saude/`. O Flask continua só em `127.0.0.1`. No mesmo contêiner roda a rotina de sincronização, e o ajuste do relógio é um comando que não faz nada.
 - **Sem as senhas, o contêiner não sobe.** O terminal nunca fica aberto por engano.
 - O terminal é cadastrado como no uso real: o responsável gera o token na tela "Terminais" e o cola no Render. Sem token, a tela mostra "Aguardando os dados do servidor".

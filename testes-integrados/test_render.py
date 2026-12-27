@@ -64,6 +64,21 @@ def como_opcoes(variaveis):
     return [parte for par in variaveis.items() for parte in ("-e", "=".join(par))]
 
 
+def com_arquivo(campos, jpeg):
+    """O corpo multipart e o tipo dele."""
+    divisa = secrets.token_hex(16)
+    partes = [
+        f'--{divisa}\r\nContent-Disposition: form-data; name="{nome}"\r\n\r\n{valor}\r\n'
+        for nome, valor in campos.items()
+    ]
+    partes.append(
+        f'--{divisa}\r\nContent-Disposition: form-data; name="arquivo"; '
+        'filename="exemplo.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'
+    )
+    corpo = "".join(partes).encode() + jpeg + f"\r\n--{divisa}--\r\n".encode()
+    return corpo, f"multipart/form-data; boundary={divisa}"
+
+
 class Navegador:
     """Guarda os cookies e segue os desvios. O erro HTTP volta como resposta."""
 
@@ -98,13 +113,19 @@ class Navegador:
         assert situacao == 200, f"{rota}: {situacao}"
         return conteudo.decode()
 
-    def enviar_formulario(self, pagina, rota=None, **campos):
-        """Como o navegador: o campo escondido da página e a origem com https."""
+    def enviar_formulario(self, pagina, rota=None, jpeg=None, **campos):
+        """Como o navegador: o campo escondido da página e a origem com https.
+
+        `jpeg` é o conteúdo do campo `arquivo`, quando o formulário tem um.
+        """
         prova = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', self.ler(pagina))
-        corpo = urlencode({"csrfmiddlewaretoken": prova[1]} | campos).encode()
+        campos = {"csrfmiddlewaretoken": prova[1]} | campos
+        corpo, tipo = urlencode(campos).encode(), "application/x-www-form-urlencoded"
+        if jpeg is not None:
+            corpo, tipo = com_arquivo(campos, jpeg)
         return self.pedir(
-            rota or pagina, corpo,
-            Origin=f"https://{ENDERECO}", Referer=f"https://{ENDERECO}{pagina}",
+            rota or pagina, corpo, Origin=f"https://{ENDERECO}",
+            Referer=f"https://{ENDERECO}{pagina}", **{"Content-Type": tipo},
         )
 
     def entrar(self, senha):
@@ -316,6 +337,32 @@ def test_ca03_limite_entrar_funciona_so_pelo_endereco_https_do_render(servidor):
     assert not Navegador(servidor.porta).entrar("senha-errada")
     outro = Navegador(servidor.porta).pedir("/entrar/", Host="outro.example.com")
     assert outro[0] == 400
+
+
+def test_ca01_foto_do_cardapio_e_salva_e_abre_para_quem_entrou(servidor):
+    # O Pillow só existe na imagem do servidor.
+    gerar = (
+        "import base64, io; from PIL import Image; saida = io.BytesIO(); "
+        "Image.new('RGB', (64, 48), 'orange').save(saida, 'JPEG'); "
+        "print(base64.b64encode(saida.getvalue()).decode())"
+    )
+    jpeg = base64.b64decode(docker("exec", servidor.nome, "python", "-c", gerar).stdout)
+    responsavel = Navegador(servidor.porta)
+    assert responsavel.entrar(DO_SERVIDOR["ADMIN_SENHA"])
+
+    situacao, _, _, onde = responsavel.enviar_formulario(
+        "/cardapio/fotos/nova/", jpeg=jpeg, descricao="Prato Exemplo"
+    )
+
+    # O desvio (302) para a lista é o sinal de que salvou. Sem ele, fica no formulário.
+    log = docker("logs", servidor.nome)
+    assert (situacao, onde) == (200, "/cardapio/fotos/"), (log.stdout + log.stderr)[-2000:]
+    ((resumo,),) = consultar("SELECT resumo FROM cardapios_foto")
+    endereco = f"/cardapio/fotos/arquivo/{resumo}.jpg"
+    situacao, tipo, conteudo, _ = responsavel.pedir(endereco)
+    assert (situacao, tipo) == (200, "image/jpeg")
+    assert conteudo.startswith(b"\xff\xd8")
+    assert Navegador(servidor.porta).pedir(endereco)[3].startswith("/entrar/")
 
 
 def test_ca04_com_o_token_os_alunos_aparecem_e_o_almoco_chega(servidor, borda):

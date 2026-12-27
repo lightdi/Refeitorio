@@ -1,10 +1,79 @@
 {% extends "base.html" %}
+{% load static %}
 {% block titulo %}Painel{% endblock %}
 {% block conteudo %}
-<h1>Painel</h1>
-{% if not nome_do_perfil %}
+<div>
+  <h1>Painel</h1>
+  {% if painel %}<p class="m-0 text-secondary">Almoço de {{ painel.hoje|date:"l"|lower }}, {{ painel.hoje|date:"d/m/Y" }}</p>{% endif %}
+</div>
+{% if not painel %}
 <div class="alert alert-warning"><strong>Você ainda não tem perfil.</strong> Procure quem administra o sistema para liberar o seu acesso.</div>
+{% else %}
+{% if painel.dias_sem_cardapio %}
+<div class="alert alert-warning aviso-com-botao" data-painel="falta-cardapio">
+  <div>
+    {% if painel.semana_toda_sem_cardapio %}
+    <strong>Falta o cardápio da próxima semana.</strong> A tela do aluno vai mostrar "Cardápio não cadastrado" a partir de segunda.
+    {% else %}
+    <strong>Falta cardápio na próxima semana.</strong> A tela do aluno vai mostrar "Cardápio não cadastrado" em: {% for dia in painel.dias_sem_cardapio %}{{ dia|date:"l"|lower }}, {{ dia|date:"d/m" }}{% if not forloop.last %}; {% endif %}{% endfor %}.
+    {% endif %}
+  </div>
+  {% if pode_cardapio %}
+  <a class="btn btn-secondary" data-painel="cadastrar-cardapio" href="{% url 'cardapio' %}?semana={{ painel.proxima_segunda|date:'Y-m-d' }}">Cadastrar cardápio</a>
+  {% endif %}
+</div>
 {% endif %}
+
+<div class="cartoes">
+  <div class="card"><div class="card-body">
+    <h2 class="cartao-titulo">Almoçaram hoje</h2>
+    <p class="cartao-numero text-primary" data-painel="almocaram">{{ painel.almocaram }}</p>
+    <p class="cartao-nota"><span data-painel="porcentagem">{{ painel.porcentagem }}%</span> dos {{ painel.ativos }} alunos ativos</p>
+  </div></div>
+  <div class="card"><div class="card-body">
+    <h2 class="cartao-titulo">Sem registro</h2>
+    <p class="cartao-numero" data-painel="sem-registro">{{ painel.sem_registro }}</p>
+    <p class="cartao-nota">Não passaram pelo terminal</p>
+  </div></div>
+  <div class="card"><div class="card-body">
+    <h2 class="cartao-titulo">Terminais</h2>
+    {% if painel.terminais %}
+    <p class="cartao-resumo">{% if painel.conectados == painel.terminais|length %}<span aria-hidden="true">✓</span> {{ painel.conectados }} conectado{{ painel.conectados|pluralize }}{% else %}{{ painel.conectados }} de {{ painel.terminais|length }} conectado{{ painel.conectados|pluralize }}{% endif %}</p>
+    <ul class="cartao-nota lista-de-terminais">
+      {% for terminal in painel.terminais %}
+      <li class="nome" data-terminal="{{ terminal.nome }}" data-situacao="{{ terminal.situacao }}">
+        {% if terminal.situacao == "nunca" %}
+        {{ terminal.nome }}: <strong class="text-danger">nunca sincronizou</strong>
+        {% else %}
+        {{ terminal.nome }}{% if terminal.situacao == "desconectado" %}: <strong class="text-danger">desconectado</strong>, última vez{% endif %}{% if not terminal.ultima_foi_hoje %} em {{ terminal.ultima|date:"d/m" }}{% endif %} às {{ terminal.ultima|date:"H:i" }}
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="cartao-nota">Nenhum terminal ativo.</p>
+    {% endif %}
+  </div></div>
+</div>
+
+<section class="card"><div class="card-body d-flex flex-column gap-3">
+  <h2>{{ grafico.titulo }}</h2>
+  <div class="grafico" data-grafico="dados-das-refeicoes" data-tabela="tabela-das-refeicoes" role="img" aria-label="Gráfico de barras: {{ grafico.titulo }}" hidden></div>
+  <table class="table table-sm m-0 tabela-do-grafico" id="tabela-das-refeicoes">
+    <caption class="visually-hidden">{{ grafico.titulo }}</caption>
+    <thead><tr><th scope="col">Dia</th><th scope="col">Refeições</th></tr></thead>
+    <tbody>
+      {% for dia in painel.dias %}
+      <tr><th scope="row">{{ dia.inicio|date:"D, d/m" }}</th><td data-refeicoes-em="{{ dia.inicio|date:'Y-m-d' }}">{{ dia.total }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div></section>
+{{ grafico|json_script:"dados-das-refeicoes" }}
+<script src="{% static 'echarts-6.1.0/echarts.min.js' %}" defer></script>
+<script src="{% static 'graficos.js' %}" defer></script>
+{% endif %}
+
 <div class="card"><div class="card-body">
   <h2 class="nome">{% firstof user.get_full_name user.username %}</h2>
   <p class="m-0 text-secondary">{% if nome_do_perfil %}Perfil: {{ nome_do_perfil }}{% else %}Sem perfil{% endif %}</p>

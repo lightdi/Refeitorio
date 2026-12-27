@@ -1,7 +1,7 @@
 # 032: ambiente de teste no Render
 
 - **Fase:** 3
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** todos da fase, menos o 031
 - **Pode ser paralelo com:** 031
 

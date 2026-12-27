@@ -321,8 +321,22 @@ def test_ca06_dia_invalido_ou_no_futuro_e_explicado(cliente, cenario, dia):
     assert resposta.status_code in (200, 400)
     novos = [a for a in LeitorDaTela(resposta).avisos if a.strip() and a not in normal]
     assert novos, "a tela não explicou"
-    # O spec não diz o que o Excel responde: só não pode ser 500 nem 404.
-    assert cliente.get(f"{EXCEL}?dia={dia}").status_code in (200, 302, 400)
+    excel = cliente.get(f"{EXCEL}?dia={dia}")
+    assert excel.status_code == 302
+    assert excel.url.startswith(f"{TELA}?")
+
+
+@pytest.mark.parametrize(
+    "filtro",
+    ["refeicao=lanche", "turma=999999", "turma={info}&turma=", "refeitorio={sede}&refeitorio="],
+)
+def test_ca06_filtro_recusado_nao_lista_nem_exporta_ninguem(cliente, cenario, filtro):
+    parametros = f"dia=2026-08-09&{filtro.format(**vars(cenario))}"
+
+    assert "TESTE00" not in cliente.get(f"{TELA}?{parametros}").content.decode()
+    excel = cliente.get(f"{EXCEL}?{parametros}")
+    assert excel.status_code == 302
+    assert excel.url.startswith(f"{TELA}?")
 
 
 @pytest.mark.parametrize("rota", [TELA, EXCEL])
@@ -340,7 +354,6 @@ def test_ca06_dia_invalido_ou_no_futuro_e_explicado(cliente, cenario, dia):
     ],
 )
 def test_ca06_outro_filtro_estranho_nao_da_erro_500(cliente, cenario, rota, filtro):
-    # O spec não diz se o filtro é ignorado ou recusado.
     # Sem a rota, o 404 passaria à toa.
     assert cliente.get(rota).status_code == 200
     assert cliente.get(f"{rota}?{filtro}").status_code < 500

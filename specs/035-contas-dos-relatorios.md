@@ -41,7 +41,7 @@ Regras das contas: "Relatórios", em `docs/regras-e-dados.md`. Aplicação nova 
 ## Arquivos
 
 - Criar: `servidor/relatorios/` (`services.py`, testes)
-- Alterar: `servidor/config/settings.py`, `servidor/.env.exemplo`, `servidor/cadastros/services.py`
+- Alterar: `servidor/config/settings.py`, `servidor/.env.exemplo`, `servidor/compose.yaml`, `servidor/cadastros/services.py`
 
 ## Fora deste spec
 

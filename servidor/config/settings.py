@@ -117,5 +117,8 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "loggers": {"relatorios.views_dia": {"handlers": ["console"], "level": "INFO"}},
+    "loggers": {
+        "relatorios.views_dia": {"handlers": ["console"], "level": "INFO"},
+        "relatorios.views": {"handlers": ["console"], "level": "INFO"},
+    },
 }

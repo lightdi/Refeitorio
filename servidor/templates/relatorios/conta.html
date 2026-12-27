@@ -1,0 +1,28 @@
+{# Uma conta: o gráfico e a tabela, que só sai da vista se o gráfico for desenhado. #}
+<section class="card"><div class="card-body d-flex flex-column gap-2">
+  <h2>{{ conta.titulo }}</h2>
+  {% if conta.linhas %}
+  <div class="grafico" data-grafico="{{ conta.id_dos_dados }}" data-tabela="tabela-{{ conta.nome }}" hidden></div>
+  <table class="table table-sm m-0 tabela-do-grafico tabela-de-relatorio" id="tabela-{{ conta.nome }}" data-conta="{{ conta.nome }}">
+    <caption class="visually-hidden">{{ conta.titulo }}</caption>
+    <thead><tr>{% for coluna in conta.colunas %}<th scope="col">{{ coluna }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for linha in conta.linhas %}
+      <tr data-linha="{{ linha.chave }}">
+        <th scope="row" class="nome">{% if conta.nome == "por_dia" %}{{ linha.rotulo|join:", " }}{% else %}{{ linha.rotulo }}{% endif %}</th>
+        {% for campo, texto in linha.campos.items %}<td class="nome" data-campo="{{ campo }}">{{ texto }}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if conta.nome == "por_refeitorio" %}
+  <ul class="list-unstyled m-0 cartao-nota">
+    {% for linha in conta.linhas %}<li class="nome">{{ linha.rotulo }}: {{ linha.campos.cursos }}.</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if conta.nota %}<p class="m-0 cartao-nota">{{ conta.nota }}</p>{% endif %}
+  {{ conta.grafico|json_script:conta.id_dos_dados }}
+  {% else %}
+  <p class="m-0">Sem dados com esses filtros.</p>
+  {% endif %}
+</div></section>

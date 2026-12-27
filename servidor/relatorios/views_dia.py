@@ -1,8 +1,7 @@
 """Quem almoçou no dia, na tela e no Excel. As duas leem os mesmos filtros."""
 
 import logging
-import re
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
@@ -15,7 +14,8 @@ from cadastros.excecoes import RegraDeCadastro
 from cadastros.models import Refeitorio, Turma
 from contas.perfis import ALUNOS, exige_perfil
 from refeicoes.models import Refeicao
-from relatorios import planilha_dia, services
+from relatorios import planilha, planilha_dia, services
+from relatorios.forms import escolhido, ler_data, ler_refeicao, recusar_repetidos
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +78,7 @@ def quem_almocou_excel(request):
     dia = filtros["data"].isoformat()
     resposta = HttpResponse(
         planilha_dia.gerar(alunos),
-        content_type=planilha_dia.TIPO,
+        content_type=planilha.TIPO,
         headers={
             "Content-Disposition": (
                 f'attachment; filename="quem-comeu-{dia}-{filtros["refeicao"]}.xlsx"'
@@ -97,40 +97,20 @@ def quem_almocou_excel(request):
 
 def _ler_filtros(parametros, hoje, refeitorios, turmas):
     """Os argumentos de `quem_comeu`. Filtro vazio é o mesmo que ausente."""
-    # Repetido, valeria só o último, e um último vazio traria mais alunos do que o pedido.
-    if any(len(parametros.getlist(nome)) > 1 for nome in parametros):
-        raise RegraDeCadastro("Um filtro veio repetido no endereço. Escolha de novo.")
+    recusar_repetidos(parametros)
     texto = parametros.get("dia", "")
-    dia = hoje
-    if texto:
-        try:
-            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", texto):
-                raise ValueError
-            dia = date.fromisoformat(texto)
-        except ValueError:
-            raise RegraDeCadastro("O dia informado não é uma data válida.") from None
+    dia = ler_data(texto, "O dia informado não é uma data válida.") if texto else hoje
     if dia > hoje:
         raise RegraDeCadastro("Esse dia ainda não chegou. Escolha hoje ou antes.")
-    refeicao = parametros.get("refeicao") or Refeicao.ALMOCO.value
-    if refeicao not in Refeicao.values:
-        raise RegraDeCadastro("Refeição desconhecida.")
+    refeicao = ler_refeicao(parametros)
     return {
         "data": dia,
         "refeicao": refeicao,
-        "refeitorio": _escolhido(
+        "refeitorio": escolhido(
             refeitorios, parametros.get("refeitorio"), "Esse refeitório não existe."
         ),
-        "turma": _escolhido(turmas, parametros.get("turma"), "Essa turma não existe."),
+        "turma": escolhido(turmas, parametros.get("turma"), "Essa turma não existe."),
     }
-
-
-def _escolhido(opcoes, pedido, mensagem):
-    if not pedido:
-        return None
-    for opcao in opcoes:
-        if str(opcao.pk) == pedido:
-            return opcao
-    raise RegraDeCadastro(mensagem)
 
 
 def _vizinho(dia, passo):

@@ -23,6 +23,7 @@ MENU = [
     ItemDoMenu("Cardápio", "/cardapio/", (CARDAPIO,)),
     ItemDoMenu("Alunos", "/alunos/", (ALUNOS,)),
     ItemDoMenu("Cursos e turmas", "/cursos/", (ALUNOS,), ("/turmas/",)),
+    ItemDoMenu("Relatórios", "/relatorios/", (CARDAPIO, ALUNOS)),
     ItemDoMenu("Quem almoçou", "/almocos/", (ALUNOS,)),
     ItemDoMenu(
         "Almoços sem data", "/almocos-sem-data/", (ALUNOS,), aparece_se=ha_pendencia

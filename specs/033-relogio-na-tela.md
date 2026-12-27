@@ -1,7 +1,7 @@
 # 033: terminal: relógio e última atualização no cabeçalho
 
 - **Fase:** 3 (pedido do responsável no teste do TV Box)
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 027
 - **Pode ser paralelo com:** nenhum
 

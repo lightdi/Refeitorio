@@ -1,7 +1,7 @@
 # 034: terminal: última atualização em vermelho quando a tentativa falha
 
 - **Fase:** 3 (pedido do responsável no teste do TV Box)
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** 033
 - **Pode ser paralelo com:** nenhum
 
@@ -25,7 +25,7 @@ Quem olha a tela do aluno percebe que a última tentativa de falar com o servido
 | `falhou`, nunca atualizou | `Não atualizou` | letra branca sobre fundo vermelho |
 | vazia | como no 033 | branco |
 
-- O vermelho é o do botão "Não" da tela. Vai no fundo, porque letra vermelha sobre o cabeçalho verde não se lê. O texto também muda, para quem não distingue as cores. O relógio não muda de cor.
+- O vermelho é o da confirmação de desfazer (`#B3161B`). Vai no fundo, porque letra vermelha sobre o cabeçalho verde não se lê. O texto também muda, para quem não distingue as cores. O relógio não muda de cor.
 - A cor muda sozinha na conferência que a tela já faz, em até 30 segundos, sem pedido novo.
 - O aluno continua registrando normalmente: a falha não bloqueia nada.
 

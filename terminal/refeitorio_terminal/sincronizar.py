@@ -108,9 +108,13 @@ def _anotar_tentativa(caminho, deu_certo):
             anterior = conexao.execute(
                 "SELECT valor FROM configuracao WHERE chave = ?", (CHAVE_TENTATIVA,)
             ).fetchone()
-        if anterior != (valor,):
-            with _gravar(caminho) as conexao:
-                _definir(conexao, CHAVE_TENTATIVA, valor)
+            if anterior == (valor,):
+                return
+            # Não se escreve num banco corrompido, que pode ter registro não enviado.
+            if conexao.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+                return
+        with _gravar(caminho) as conexao:
+            _definir(conexao, CHAVE_TENTATIVA, valor)
 
 
 def _ler_servidor(configuracao):

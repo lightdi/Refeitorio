@@ -6,7 +6,8 @@ RUN cp /usr/bin/caddy /caddy
 
 FROM python:3.12-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    PASTA_FOTOS=/app/fotos
 
 COPY --from=caddy /caddy /usr/local/bin/caddy
 

@@ -13,6 +13,7 @@ python manage.py migrate --noinput
 # O comando recusa rodar fora do desenvolvimento: DEPURAR=1 vale só para ele.
 DEPURAR=1 python manage.py gerar_dados_ficticios
 python manage.py shell -c "$(cat /render/superusuario.py)"
+unset ADMIN_SENHA
 
 gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 &
 caddy run --config /render/Caddyfile --adapter caddyfile &

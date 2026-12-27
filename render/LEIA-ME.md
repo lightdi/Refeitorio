@@ -11,7 +11,7 @@ Serve para testar, pelo navegador, a área administrativa e a tela do aluno. É 
 3. Conecte o GitHub e escolha o repositório do Refeitório, no branch `development`.
 4. O Render pede alguns valores. Invente senhas novas e anote:
    - `ADMIN_USUARIO` e `ADMIN_SENHA`: entrada na área administrativa.
-   - `ACESSO_USUARIO` e `ACESSO_SENHA`: protegem a tela do aluno. A senha pode ter até 72 caracteres.
+   - `ACESSO_USUARIO` e `ACESSO_SENHA`: protegem a tela do aluno. A senha pode ter até 72 caracteres, e cada letra com acento conta 2.
    - `TERMINAL_SERVIDOR_URL` e `TERMINAL_TOKEN`: deixe em branco por enquanto.
 5. Confirme e espere os dois serviços ficarem **Live**. Leva alguns minutos.
 
@@ -20,7 +20,7 @@ Serve para testar, pelo navegador, a área administrativa e a tela do aluno. É 
 1. Abra o serviço `refeitorio-teste-servidor` e copie o endereço que aparece no alto (começa com `https://`).
 2. Abra o endereço e entre com `ADMIN_USUARIO` e `ADMIN_SENHA`.
 3. Vá em **Terminais**, clique em **Novo terminal**, dê um nome, escolha o refeitório e salve.
-4. Abra o terminal criado, clique em **Gerar token** e copie o token. Trate como senha.
+4. Na lista, clique em **Editar** no terminal criado, clique em **Gerar token** e copie o token. Trate como senha.
 5. No Render, abra o serviço `refeitorio-teste-terminal` e vá em **Environment**.
 6. Cole o endereço do servidor em `TERMINAL_SERVIDOR_URL` e o token em `TERMINAL_TOKEN`.
 7. Salve, escolhendo a opção que implanta de novo, e espere ficar **Live**.
@@ -33,7 +33,7 @@ Sem o token, a tela pede primeiro a data e a hora e depois mostra "Aguardando os
 1. As telas abrem com cores, logotipo e imagens.
 2. A tela do aluno pede usuário e senha.
 3. Os cursos, turmas e alunos fictícios aparecem na tela do aluno.
-4. Registre um almoço na tela do aluno e procure por ele na área administrativa. Pode levar alguns instantes.
+4. Registre um almoço na tela do aluno e, depois de alguns instantes, abra **Terminais** na área administrativa: olhe **Última sincronização** e **Recusados**. Isso mostra que o terminal sincronizou, não o almoço: nenhuma tela mostra os almoços ainda.
 5. Cadastre um cardápio na área administrativa e veja se chega à tela do aluno. Pode levar até 5 minutos.
 
 ## O que some

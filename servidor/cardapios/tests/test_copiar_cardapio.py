@@ -183,6 +183,18 @@ def test_ca02_a_tela_envia_a_semana_e_a_refeicao_abertas(navegador):
     assert gravado(TERCA + 2 * SEMANA, "janta")
 
 
+@pytest.mark.parametrize("dia", [SEGUNDA, DOMINGO], ids=str)
+def test_ca02_depois_de_copiar_mostra_a_semana_seguinte(navegador, dia):
+    montar_semana(refeicao="janta")
+
+    destino = confere_volta(copiar(navegador, dia, "janta"))
+
+    dias = Pagina(navegador.get(destino)).dias
+    assert list(dias) == [util + SEMANA for util in DIAS_UTEIS]
+    for util in DIAS_UTEIS:
+        assert f"Suco de {util}" in dias[util + SEMANA].texto
+
+
 # Inativos
 
 

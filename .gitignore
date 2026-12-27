@@ -257,6 +257,8 @@ __marimo__/
 
 # Arquivos enviados e gerados
 /servidor/media/
+/servidor/fotos/
+/terminal/fotos/
 /servidor/staticfiles/
 *.log
 

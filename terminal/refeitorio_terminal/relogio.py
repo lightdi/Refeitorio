@@ -1,17 +1,20 @@
 """Data e hora ao ligar: ninguém registra antes de a data ser confirmada.
 
-Toda função recebe primeiro o caminho do banco local.
+As funções da tela recebem o caminho do banco local. As que a rotina de sincronização
+também usa recebem a conexão, porque a rotina nunca cria o banco.
 """
 
+import fcntl
 import json
 import logging
+import os
 import re
 import subprocess
 import time
 from contextlib import closing, contextmanager
 from datetime import datetime, timedelta
 from itertools import takewhile
-from threading import Lock
+from pathlib import Path
 
 from . import banco
 from .excecoes import (
@@ -46,11 +49,26 @@ COLUNAS_DO_REGISTRO = (
     "boot_id, segundos_ligado"
 )
 SEM_VOLTA = {"aceita": None, "registros": {}, "sincronizacao": None}
+# Quanto a hora de um registro refeito pode voltar sem o servidor o ignorar.
+VOLTA_EVITADA = timedelta(seconds=60)
 
 log = logging.getLogger(__name__)
 
-# Um pedido por vez: dois toques não podem ajustar o relógio duas vezes.
-_mudando = Lock()
+
+@contextmanager
+def vez_de_mudar(caminho):
+    """Uma mudança do relógio por vez: dois toques, ou uma pessoa e a rotina.
+
+    A trava é na pasta do banco, porque a rotina é outro processo. No próprio banco ela
+    atrapalharia as travas do SQLite. Some sozinha se o processo morrer. Nunca entre
+    aqui com uma transação aberta: a espera pode ser a do script inteiro.
+    """
+    pasta = os.open(Path(caminho).absolute().parent, os.O_RDONLY)
+    try:
+        fcntl.flock(pasta, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(pasta)
 
 
 def ler_boot_id():
@@ -69,7 +87,7 @@ def ler_tempo_ligado():
 
 def esta_confirmado(caminho):
     with _transacao(caminho, "BEGIN") as conexao:
-        return _confirmado_em(conexao, ler_boot_id())
+        return confirmado_em(conexao, ler_boot_id())
 
 
 def exigir_confirmado(caminho):
@@ -80,7 +98,7 @@ def exigir_confirmado(caminho):
 def situacao(caminho, agora):
     """O corpo de `GET /api/relogio`, com as datas na hora de Fortaleza."""
     with _transacao(caminho, "BEGIN") as conexao:
-        confirmado = _confirmado_em(conexao, ler_boot_id())
+        confirmado = confirmado_em(conexao, ler_boot_id())
         minima, maxima, limite = _calcular_limites(conexao)
     return {
         "agora": _escrever(agora),
@@ -92,7 +110,7 @@ def situacao(caminho, agora):
 
 
 def confirmar(caminho, agora, confirmar_parada=False):
-    with _mudando, _transacao(caminho, "BEGIN IMMEDIATE") as conexao:
+    with vez_de_mudar(caminho), _transacao(caminho, "BEGIN IMMEDIATE") as conexao:
         boot_id = _exigir_pendente(conexao)
         minima, maxima, limite = _calcular_limites(conexao)
         if not minima <= agora <= limite:
@@ -107,7 +125,7 @@ def ajustar(
 ):
     """Muda o relógio do aparelho e, se der certo, já deixa a data confirmada."""
     instante = _ler_nova(nova)
-    with _mudando:
+    with vez_de_mudar(caminho):
         with _transacao(caminho, "BEGIN") as conexao:
             boot_id = _exigir_pendente(conexao)
             minima, maxima, limite = _calcular_limites(conexao)
@@ -119,7 +137,7 @@ def ajustar(
             if instante > maxima and not confirmar_parada:
                 raise ParadaPrecisaConfirmar(_escrever(minima))
         # Fora da transação: o script pode demorar.
-        _chamar_script(comando, nova)
+        chamar_script(comando, nova)
         log.warning("Relógio ajustado de %s para %s.", _escrever(agora), nova)
         with _transacao(caminho, "BEGIN IMMEDIATE") as conexao:
             if volta:
@@ -127,6 +145,28 @@ def ajustar(
                 _separar_incertos(conexao, instante)
                 _guardar(conexao, CHAVE_VOLTA, json.dumps(_montar_volta(conexao, instante)))
             _guardar(conexao, CHAVE_CONFIRMADO, boot_id)
+
+
+def confirmar_pelo_servidor(conexao, certa):
+    """A hora do servidor vale sem segunda confirmação e fora dos limites.
+
+    O que ficou à frente dela sai da mínima, como numa volta.
+    """
+    if _calcular_limites(conexao)[0] > certa:
+        _guardar(conexao, CHAVE_VOLTA, json.dumps(_montar_volta(conexao, certa)))
+    boot_id = ler_boot_id()
+    if boot_id and not confirmado_em(conexao, boot_id):
+        _guardar(conexao, CHAVE_CONFIRMADO, boot_id)
+
+
+def nao_voltar(nova, anterior):
+    """A hora de um registro refeito, nunca igual ou pouco antes da que ele tinha.
+
+    O ajuste arredonda para o minuto, e o servidor só aceita mudança com hora maior.
+    """
+    if anterior and timedelta(0) <= anterior - nova <= VOLTA_EVITADA:
+        return anterior + timedelta(milliseconds=1)
+    return nova
 
 
 def _ler_nova(nova):
@@ -139,7 +179,7 @@ def _ler_nova(nova):
         raise PedidoInvalido from None
 
 
-def _chamar_script(comando, nova):
+def chamar_script(comando, nova):
     partes = comando.split() if isinstance(comando, str) else list(comando)
     try:
         # A saída de erro segue para o log do serviço.
@@ -159,7 +199,7 @@ def _chamar_script(comando, nova):
         raise AjusteFalhou
 
 
-def _confirmado_em(conexao, boot_id):
+def confirmado_em(conexao, boot_id):
     return boot_id is not None and _ler_valor(conexao, CHAVE_CONFIRMADO) == boot_id
 
 
@@ -168,7 +208,7 @@ def _exigir_pendente(conexao):
     boot_id = ler_boot_id()
     if boot_id is None:
         raise AparelhoNaoReconhecido
-    if _confirmado_em(conexao, boot_id):
+    if confirmado_em(conexao, boot_id):
         raise DataJaConfirmada
     return boot_id
 
@@ -182,9 +222,9 @@ def _calcular_limites(conexao):
     historico = []
     contam = [DATA_FIXA]
     if volta["aceita"]:
-        contam.append(_ler_instante(volta["aceita"]))
+        contam.append(ler_instante(volta["aceita"]))
     texto = _ler_valor(conexao, CHAVE_SINCRONIZACAO)
-    instante = _ler_instante(texto)
+    instante = ler_instante(texto)
     if instante:
         historico.append(instante)
         if texto != volta["sincronizacao"]:
@@ -214,7 +254,12 @@ def _somar_anos(instante, anos):
 
 def _separar_incertos(conexao, aceita):
     """Tira do registro os não enviados que ficaram à frente da data aceita."""
-    ids = [(id_registro,) for id_registro, *_ in _ler_posteriores(conexao, aceita)]
+    separar(conexao, [lido[0] for lido in _ler_posteriores(conexao, aceita)])
+
+
+def separar(conexao, ids):
+    """Passa para `registro_incerto` os que ainda não foram enviados."""
+    ids = [(id_registro,) for id_registro in ids]
     conexao.executemany(
         f"INSERT INTO registro_incerto ({COLUNAS_DO_REGISTRO}) "
         f"SELECT {COLUNAS_DO_REGISTRO} FROM registro WHERE id = ? AND enviado = 0",
@@ -243,7 +288,7 @@ def _ler_volta(conexao):
     try:
         volta = json.loads(_ler_valor(conexao, CHAVE_VOLTA))
         if (
-            _ler_instante(volta["aceita"])
+            ler_instante(volta["aceita"])
             and isinstance(volta["registros"], dict)
             and "sincronizacao" in volta
         ):
@@ -264,12 +309,12 @@ def _ler_registros(conexao, tabela="registro"):
         f"SELECT id, registrado_em FROM {tabela} ORDER BY julianday(registrado_em) DESC"
     )
     for id_registro, texto in linhas:
-        instante = _ler_instante(texto)
+        instante = ler_instante(texto)
         if instante:
             yield id_registro, texto, instante
 
 
-def _ler_instante(texto):
+def ler_instante(texto):
     """None se o texto não for uma data com fuso."""
     try:
         instante = datetime.fromisoformat(texto)

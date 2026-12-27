@@ -205,8 +205,6 @@ def test_contrato_resposta_da_sincronizacao(terminal, aluno):
     lido = conferir(enviar(enviado), aceitos=[enviado])
 
     assert set(lido) == {"agora", "aceitos", "recusados", "versao_dados", "dados"}
-    assert lido["versao_dados"] is None
-    assert lido["dados"] is None
     agora = datetime.fromisoformat(lido["agora"])
     assert agora.utcoffset() is not None
     assert antes - timedelta(seconds=1) <= agora <= timezone.now()
@@ -236,13 +234,14 @@ def test_contrato_grava_todos_os_campos_com_o_refeitorio_do_terminal(
     }
 
 
-def test_contrato_versao_dos_dados_enviada_nao_muda_a_resposta(terminal, aluno):
+def test_contrato_versao_dos_dados_enviada_nao_muda_o_recebimento(terminal, aluno):
+    """O que volta em `versao_dados` e `dados` está em test_pacote_de_dados.py."""
     enviado = registro(aluno)
     corpo = json.dumps({"versao_dados": "a" * 64, "registros": [enviado]})
 
-    lido = conferir(chamar("post", SINCRONIZAR, corpo=corpo), aceitos=[enviado])
+    conferir(chamar("post", SINCRONIZAR, corpo=corpo), aceitos=[enviado])
 
-    assert (lido["versao_dados"], lido["dados"]) == (None, None)
+    assert Registro.objects.get().pk == uuid.UUID(enviado["id"])
 
 
 @pytest.mark.parametrize(

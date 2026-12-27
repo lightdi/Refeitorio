@@ -884,7 +884,11 @@ def test_contrato_desfazer_de_novo_continua_pendente_no_mesmo_registro(
     resposta = postar(cliente, ALMEIDA, False)
 
     assert ler_json(resposta) == {"matricula": ALMEIDA, "registrado": False}
-    assert ler_um_registro(caminho) == primeiro
+    # O relógio do teste está parado: a hora só avança 1 milésimo (spec 026).
+    depois = datetime.fromisoformat(primeiro["registrado_em"]) + timedelta(milliseconds=1)
+    registro = ler_um_registro(caminho)
+    conferir_instante(registro["registrado_em"], depois)
+    assert registro | {"registrado_em": None} == primeiro | {"registrado_em": None}
 
 
 def test_contrato_cursos_por_id_e_turmas_por_ordem(vazio, ligar):

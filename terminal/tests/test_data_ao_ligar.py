@@ -177,7 +177,10 @@ def ler_relogio(cliente):
 
 def conferir_situacao(resposta):
     corpo = ler_json(resposta)
-    assert set(corpo) == {"agora", "confirmado", "pode_confirmar", "minima", "maxima"}
+    # `procurando` é do spec 026 e tem testes próprios.
+    assert set(corpo) - {"procurando"} == {
+        "agora", "confirmado", "pode_confirmar", "minima", "maxima",
+    }
     assert type(corpo["confirmado"]) is bool
     assert type(corpo["pode_confirmar"]) is bool
     return corpo
@@ -1494,18 +1497,20 @@ def test_ca10_registro_novo_depois_da_volta_sobe_a_minima(
 
 @pytest.mark.parametrize("vai_comer", [True, False], ids=["registrar", "desfazer"])
 @pytest.mark.parametrize("horas", [-1, 1], ids=["mais_cedo", "mais_tarde"])
-def test_ca10_registro_refeito_na_mesma_linha_sobe_a_minima(
+def test_ca10_registro_refeito_no_mesmo_dia_sobe_a_minima(
     caminho, enganado, ligar, boot, hora, horas, vai_comer
 ):
     # Chegou de verdade o dia em que alguém já tinha registrado por engano.
-    # Enviado, porque só esse continua na mesma linha depois da volta (spec 024).
+    # Enviado, porque só esse continua em `registro` depois da volta (spec 024).
     executar(caminho, "UPDATE registro SET enviado = 1")
     refeito = ENGANO - timedelta(days=1) + timedelta(hours=horas)
     conferir_sucesso(voltar(enganado, CERTA))
     ids = [registro["id"] for registro in ler_registros(caminho)]
     hora["agora"] = refeito
     assert postar(enganado, ALMEIDA, vai_comer).status_code == 200
-    assert [registro["id"] for registro in ler_registros(caminho)] == ids
+    # Feito em outra ligada, ganha `id` novo no lugar do antigo (spec 026).
+    refeitos = [registro["id"] for registro in ler_registros(caminho)]
+    assert len(refeitos) == len(ids) and len(set(refeitos) - set(ids)) == 1
     religar(boot, hora, refeito)
 
     conferir_minima_nova(ligar(), hora, refeito)

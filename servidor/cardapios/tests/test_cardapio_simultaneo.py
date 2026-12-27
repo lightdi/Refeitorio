@@ -19,6 +19,7 @@ from apoio_cardapio import (
     confere_volta,
     copiar,
     criar_cardapio,
+    criar_foto,
     criar_itens,
     editar,
     excluir,
@@ -29,7 +30,7 @@ from apoio_cardapio import (
 )
 from django.db import connection, transaction
 
-from cardapios.models import Cardapio, Item
+from cardapios.models import Cardapio, Item, ItemDoCardapio
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -196,6 +197,35 @@ def test_ca02_copiar_enquanto_a_outra_monta_um_dos_dias(pessoa):
     assert gravado(TERCA + SEMANA) == (["Bife"], None)
     for dia in (SEGUNDA, QUARTA):
         assert gravado(dia + SEMANA) == ([f"Suco de {dia}", "Arroz"], None)
+
+
+def test_ca02_dia_alterado_no_meio_da_copia_nao_sai_misturado(pessoa):
+    """A outra salva depois de a cópia ler o cardápio e antes de ela ler os itens.
+
+    Sem a trava na origem, a cópia sairia com a foto antiga e os itens novos.
+    """
+    outra = cliente(superusuario=True, login="outra.pessoa")
+    antiga, nova = criar_foto("Foto antiga"), criar_foto("Foto nova")
+    criar_cardapio(QUINTA, "Feijão", "Arroz", foto=antiga)
+    (bife,) = criar_itens("Bife")
+    versao = versao_de(outra, QUINTA)
+    pedido = Pedido(lambda: salvar(outra, QUINTA, [bife], nova, versao=versao))
+
+    def no_meio(executar, sql, *outros):
+        if pedido.linha.ident is None and f'FROM "{ItemDoCardapio._meta.db_table}"' in sql:
+            pedido.esperar_trava()
+        return executar(sql, *outros)
+
+    with connection.execute_wrapper(no_meio):
+        confere_volta(copiar(pessoa, SEGUNDA))
+    assert pedido.linha.ident is not None, "a cópia não leu os itens"
+    confere_volta(pedido.terminar())
+
+    assert gravado(QUINTA) == (["Bife"], "Foto nova")
+    assert gravado(QUINTA + SEMANA) in [
+        (["Feijão", "Arroz"], "Foto antiga"),
+        (["Bife"], "Foto nova"),
+    ]
 
 
 @pytest.mark.parametrize("com_cardapio", [True, False], ids=["existente", "novo"])

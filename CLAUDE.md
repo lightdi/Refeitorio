@@ -132,6 +132,12 @@ Encher o banco do terminal com dados fictícios, dentro de `terminal/`, só para
 .venv/bin/python -m refeitorio_terminal.ficticios
 ```
 
+Roteiro de ponta a ponta, na raiz, com o Docker no ar e o `.venv` do terminal pronto. Sobe servidor e dois terminais só dele, com dados fictícios, e apaga tudo no fim. Nunca rode na VPS nem no TV Box:
+
+```bash
+terminal/.venv/bin/pytest testes-integrados
+```
+
 Gerar dados fictícios, dentro de `servidor/`, só no desenvolvimento (`DEPURAR=1`) e com o banco no ar; rodar de novo só cria o que falta:
 
 ```bash

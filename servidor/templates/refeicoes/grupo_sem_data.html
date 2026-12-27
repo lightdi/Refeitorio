@@ -1,0 +1,9 @@
+{# O que se sabe de um grupo de almoços com a data errada. Recebe `grupo`. #}
+<h2 class="nome">{{ grupo.refeitorio }}</h2>
+<dl class="escolhido">
+  <div><dt>Registros</dt><dd>{{ grupo.almocos }}{% if grupo.almocos and grupo.cancelamentos %} e {% endif %}{{ grupo.cancelamentos }}</dd></div>
+  <div><dt>Refeição</dt><dd>{{ grupo.refeicao }} ({{ grupo.tipo|lower }})</dd></div>
+  <div><dt>Data errada, gravada pelo terminal</dt><dd>{{ grupo.data|date:"d/m/Y" }}</dd></div>
+  <div><dt>Chegou ao sistema</dt><dd>{% if grupo.chegou_de == grupo.chegou_ate %}{{ grupo.chegou_de|date:"d/m/Y" }}{% else %}de {{ grupo.chegou_de|date:"d/m/Y" }} a {{ grupo.chegou_ate|date:"d/m/Y" }}{% endif %}</dd></div>
+  <div><dt>Terminal</dt><dd class="nome">{{ grupo.terminal }}</dd></div>
+</dl>

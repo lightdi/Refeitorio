@@ -8,4 +8,4 @@
 
 Não edite o que está em `open-sans-5.3.1/`. Para atualizar, crie a pasta da versão nova e troque os caminhos em `tela.css`.
 
-O campo `foto` do cardápio é o nome de um arquivo de `pratos/`.
+A tela não usa `pratos/`: é só a origem das fotos fictícias, que o comando `ficticios` copia para `TERMINAL_FOTOS`. As fotos do cardápio vêm sempre de lá, por `/fotos/<nome>`.

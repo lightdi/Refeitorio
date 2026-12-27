@@ -1,7 +1,7 @@
 # 031: prova de ponta a ponta
 
 - **Fase:** 3
-- **Situação:** Aprovado
+- **Situação:** Pronto
 - **Depende de:** todos da fase
 - **Pode ser paralelo com:** nenhum
 

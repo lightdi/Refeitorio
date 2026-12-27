@@ -194,7 +194,9 @@ def test_contrato_mudar_o_registro_em_outra_ligada_troca_o_boot_id_e_o_tempo(
     assert postar(religado, ALMEIDA, vai_comer).status_code == 200
 
     (registro,) = ler(caminho, "registro")
-    assert registro["id"] == primeiro["id"]
+    # `id` novo: o antigo pode estar no servidor com outro dia (spec 026).
+    assert registro["id"] != primeiro["id"]
+    assert registro["vai_comer"] == int(vai_comer)
     assert (registro["boot_id"], registro["segundos_ligado"]) == (boot["id"], 20.25)
 
 
@@ -810,8 +812,11 @@ def test_ca05_mudar_registro_antigo_completa_as_colunas(antigo, boot, ligar, hor
 
     assert postar(aberto, ALMEIDA, False).status_code == 200
 
-    mudado = ler(antigo, "registro")[-1]
-    assert (mudado["id"], mudado["vai_comer"]) == ("antigo-pendente", 0)
+    registros = ler(antigo, "registro")
+    mudado = registros[-1]
+    # Sem `boot_id`, conta como de outra ligada e ganha outro `id` (spec 026).
+    assert len(registros) == 2 and "antigo-pendente" not in ids(registros)
+    assert mudado["vai_comer"] == 0
     assert mudado["boot_id"] == boot["id"]
     assert mudado["segundos_ligado"] is not None
 

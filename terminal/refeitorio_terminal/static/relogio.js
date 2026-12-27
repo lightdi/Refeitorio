@@ -5,6 +5,9 @@
 const PRAZO_DO_PEDIDO = 50000;
 const CONFERIR_DE_NOVO = 10000;
 const TENTAR_DE_NOVO = 5000;
+// Ao abrir, a rotina de sincronização tem este tempo para achar a data sozinha.
+const PROCURAR_ATE = 30000;
+const CONFERIR_PROCURANDO = 1000;
 // O segundo toque de um toque duplo cairia no que acabou de aparecer.
 const IGNORAR_TOQUE = 350;
 const SEGURAR = 500;
@@ -23,6 +26,7 @@ let situacao = null; // resposta de /api/relogio
 let lidaEm = 0; // performance.now() de quando ela chegou
 let escolha = null; // {dia, mes, ano, hora, minuto}, com mes de 1 a 12
 let ocupado = false;
+let procurando = false; // ainda não perguntou, à espera da internet
 let recusado = null; // {endereco, corpo} do pedido que espera a segunda confirmação
 let proximaLeitura = null;
 let toquesValemDesde = 0;
@@ -89,6 +93,7 @@ async function lerSituacao() {
     const nova = await pedir("/api/relogio");
     // Uma leitura feita antes do ajuste não vale mais.
     if (!ocupado) receber(nova);
+    if (procurando) espera = CONFERIR_PROCURANDO;
   } catch (erro) {
     espera = TENTAR_DE_NOVO;
     if (!situacao) {
@@ -107,14 +112,31 @@ function receber(nova) {
     location.replace("/");
     return;
   }
-  if (primeira) mostrar("conferir");
+  if (primeira) procurarOuPerguntar();
   mostrarAgora();
+}
+
+// Procurar a internet
+
+function procurarOuPerguntar() {
+  // Conta desde que a tela abriu, e não desde a primeira resposta.
+  const resta = PROCURAR_ATE - performance.now();
+  procurando = situacao.procurando && resta > 0;
+  mostrar(procurando ? "procurando" : "conferir");
+  if (procurando) setTimeout(perguntar, resta);
+}
+
+function perguntar() {
+  if (!procurando) return;
+  procurando = false;
+  mostrar("conferir");
 }
 
 // Conferir
 
 function mostrar(qual) {
   el("espera").hidden = true;
+  el("procurando").hidden = qual !== "procurando";
   el("conferir").hidden = qual !== "conferir";
   el("ajustar").hidden = qual !== "ajustar";
   mostrarErro("");
@@ -300,6 +322,7 @@ document.addEventListener("click", (evento) => {
 document.addEventListener("contextmenu", (evento) => evento.preventDefault());
 document.addEventListener("dragstart", (evento) => evento.preventDefault());
 
+el("nao-esperar").addEventListener("click", perguntar);
 el("esta-certo").addEventListener("click", () => enviar("/api/relogio/confirmar", {}));
 el("abrir-ajuste").addEventListener("click", abrirAjuste);
 el("voltar").addEventListener("click", () => mostrar("conferir"));

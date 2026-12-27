@@ -1,9 +1,11 @@
 """Enche o banco local com dados inventados. Só para desenvolvimento."""
 
+import hashlib
 import json
 import sys
 from contextlib import closing
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import banco, criar_app
@@ -21,6 +23,8 @@ SOBRENOMES = """
     Pereira Pinto Queiroga Ramalho Ribeiro Rocha Sales Santos Sarmento Silva
     Soares Sousa Teixeira Vieira Xavier Zacarias
 """.split()
+# Os originais, que `gerar` copia com o nome que teriam no servidor.
+FOTOS = Path(__file__).with_name("static") / "pratos"
 # De segunda a sexta, como no protótipo em docs/tela-aluno/.
 CARDAPIOS = [
     ("segunda.jpg", ["Salada", "Batata doce", "Carne suína / Frango assado",
@@ -40,15 +44,18 @@ class BancoComAlunoReal(Exception):
     """O banco tem aluno que não é fictício."""
 
 
-def gerar(caminho, hoje):
-    """Cria só o que falta, numa transação: não altera nem apaga o que já existe."""
+def gerar(caminho, hoje, pasta):
+    """Cria só o que falta, numa transação: não altera nem apaga o que já existe.
+
+    As fotos vão para `pasta`, como as que vêm do servidor.
+    """
     banco.preparar(caminho)
     with closing(banco.conectar(caminho)) as conexao, conexao:
         # Trava a escrita antes de conferir, para nenhum aluno real entrar no meio.
         conexao.execute("BEGIN IMMEDIATE")
         _recusar_aluno_real(conexao)
         _criar_alunos(conexao, _obter_ou_criar_turmas(conexao))
-        _criar_cardapios(conexao, hoje)
+        _criar_cardapios(conexao, hoje, _guardar_fotos(Path(pasta)))
 
 
 def _recusar_aluno_real(conexao):
@@ -100,7 +107,20 @@ def _criar_alunos(conexao, turmas):
     )
 
 
-def _criar_cardapios(conexao, hoje):
+def _guardar_fotos(pasta):
+    """Devolve os nomes, na ordem dos cardápios. O nome é o resumo do conteúdo."""
+    pasta.mkdir(parents=True, exist_ok=True)
+    nomes = []
+    for original, _ in CARDAPIOS:
+        conteudo = (FOTOS / original).read_bytes()
+        nome = f"{hashlib.sha256(conteudo).hexdigest()}.jpg"
+        if not (pasta / nome).exists():
+            (pasta / nome).write_bytes(conteudo)
+        nomes.append(nome)
+    return nomes
+
+
+def _criar_cardapios(conexao, hoje, fotos):
     segunda = hoje - timedelta(days=hoje.weekday())
     conexao.executemany(
         "INSERT INTO cardapio (data, refeicao, foto, itens) "
@@ -111,15 +131,16 @@ def _criar_cardapios(conexao, hoje):
                 foto,
                 json.dumps(itens, ensure_ascii=False),
             )
-            for dia, (foto, itens) in enumerate(CARDAPIOS)
+            for dia, (foto, (_, itens)) in enumerate(zip(fotos, CARDAPIOS))
         ),
     )
 
 
 def principal():
-    caminho = criar_app().config["TERMINAL_BANCO"]
+    configuracao = criar_app().config
+    caminho, pasta = configuracao["TERMINAL_BANCO"], configuracao["TERMINAL_FOTOS"]
     try:
-        gerar(caminho, datetime.now(ZoneInfo("America/Fortaleza")).date())
+        gerar(caminho, datetime.now(ZoneInfo("America/Fortaleza")).date(), pasta)
     except BancoComAlunoReal as erro:
         sys.exit(str(erro))
     print(f"Dados fictícios prontos em {caminho}.")
